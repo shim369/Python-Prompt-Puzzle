@@ -1,0 +1,42 @@
+# CLAUDE.md
+
+仕様は docs/requirements.md を参照し、作業前に該当セクションを読む。
+
+- 仕様の正本。指示なしに書き換えない。変更が必要なら、変更案を報告に含める
+- git 管理外。コミットしない
+
+## 進め方
+
+- フェーズごとに作業し、終わったら止まって報告する。指示なしに次のフェーズへ進まない
+- 判断が分かれることは作り込まず、報告の中で質問する
+- 設計上の判断をしたら docs/adr/ に短い ADR(背景、決定、理由、代替案)を書く
+- コミットは小さく、英語の Conventional Commits 形式にする
+
+## 守ること
+
+- 運用費は 0 円。有料になりうるリソースは作らない。無料枠の条件は docs/adr/0001
+- パッケージ管理は uv だけ。依存を変えたら uv.lock も更新する。pip は使わない
+- 秘密情報をコード、テスト、ログ、コミットに入れない
+- ログの値は必ずキーワード引数で渡す。文章に埋め込むと伏せ字が効かない(docs/adr/0005)
+- 外部 LLM を呼ぶプロバイダーは必ず `QuotaGuardedProvider` で包む(docs/adr/0003)
+- DB の接続先は `PP_DATABASE_URL` だけで切り替える。外部ホストでは TLS 必須(docs/adr/0004)
+- 外部 API を呼ぶテストには `external` マーカーを付ける。CI では実行しない
+- 全関数に型ヒントを付け、mypy strict を通す
+- 外部からの入力は Pydantic で検証し、長さの上限を設ける
+- apps/admin(Chainlit)は Python 3.13 の独立プロジェクト。ワークスペースに入れない(docs/adr/0002)
+
+## コマンド
+
+リポジトリのルートで実行する。
+
+```sh
+uv sync                                   # 依存の導入
+docker compose up -d --wait postgres      # DB の起動
+uv run ruff check . && uv run ruff format --check .
+uv run mypy
+uv run --env-file .env pytest --cov       # .env がないと DB のテストはスキップされる
+uv run alembic -c apps/api/alembic.ini upgrade head
+uv run alembic -c apps/api/alembic.ini revision --autogenerate --rev-id 0002 -m "add api keys"
+uv run uvicorn --factory prompt_puzzle.main:create_app --reload --no-access-log
+docker build -f apps/api/Dockerfile -t prompt-puzzle-api .
+```
