@@ -43,6 +43,12 @@ def make_redactor(*, log_prompt_content: bool) -> Processor:
     return redact
 
 
+def _drop_color_message(_logger: WrappedLogger, _method: str, event_dict: EventDict) -> EventDict:
+    """Uvicorn attaches a second copy of each message with terminal colors."""
+    event_dict.pop("color_message", None)
+    return event_dict
+
+
 def configure_logging(settings: Settings) -> None:
     """Send structlog and standard library logs (uvicorn etc.) to stdout as JSON."""
     shared: list[Processor] = [
@@ -65,6 +71,7 @@ def configure_logging(settings: Settings) -> None:
             foreign_pre_chain=shared,
             processors=[
                 structlog.stdlib.ProcessorFormatter.remove_processors_meta,
+                _drop_color_message,
                 make_redactor(log_prompt_content=settings.log_prompt_content),
                 # Plain tracebacks: the dict formatter would include local variables.
                 structlog.processors.format_exc_info,
@@ -75,7 +82,11 @@ def configure_logging(settings: Settings) -> None:
     root = logging.getLogger()
     root.handlers = [handler]
     root.setLevel(settings.log_level)
-    for name in ("uvicorn", "uvicorn.error", "uvicorn.access"):
+    for name in ("uvicorn", "uvicorn.error"):
         logger = logging.getLogger(name)
         logger.handlers = []
         logger.propagate = True
+    # Uvicorn's access log includes query strings; RequestContextMiddleware replaces it.
+    access_logger = logging.getLogger("uvicorn.access")
+    access_logger.handlers = []
+    access_logger.propagate = False

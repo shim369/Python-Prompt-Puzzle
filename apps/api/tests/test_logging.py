@@ -77,3 +77,10 @@ def test_tracebacks_do_not_include_local_variables(
     record = _last_record(capsys)
     assert "RuntimeError" in record["exception"]
     assert "private-text" not in record["exception"]
+
+
+def test_uvicorn_access_log_is_silenced(settings: Settings) -> None:
+    """It would write query strings, which may contain user input."""
+    configure_logging(settings)
+
+    assert logging.getLogger("uvicorn.access").hasHandlers() is False
