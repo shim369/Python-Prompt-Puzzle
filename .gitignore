@@ -1,0 +1,26 @@
+docs/requirements.md
+docs/requirements_old.md
+
+# Secrets and local settings
+.env
+.env.*
+!.env.example
+
+# Python
+.venv/
+__pycache__/
+*.py[cod]
+.mypy_cache/
+.pytest_cache/
+.ruff_cache/
+.coverage
+coverage.xml
+htmlcov/
+dist/
+
+# Node
+node_modules/
+.next/
+
+# OS
+.DS_Store

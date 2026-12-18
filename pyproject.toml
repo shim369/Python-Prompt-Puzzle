@@ -1,0 +1,65 @@
+[project]
+name = "python-prompt-puzzle"
+version = "0.1.0"
+description = "Workspace root for the Prompt Puzzle game and its LLM gateway"
+requires-python = ">=3.15,<3.16"
+# Depending on the member makes a plain `uv sync` install everything.
+dependencies = ["prompt-puzzle-api"]
+
+[dependency-groups]
+dev = [
+    "httpx2>=2.18.1",
+    "mypy>=2.5.0",
+    "pip-audit>=2.10.1",
+    "pytest>=9.2.0",
+    "pytest-asyncio>=1.5.0",
+    "pytest-cov>=7.1.0",
+    "ruff>=0.17.8",
+]
+
+[tool.uv]
+package = false
+
+[tool.uv.workspace]
+# apps/admin (Chainlit) is deliberately not a member: see docs/adr/0002.
+members = ["apps/api"]
+
+[tool.uv.sources]
+prompt-puzzle-api = { workspace = true }
+
+[tool.ruff]
+line-length = 100
+src = ["apps/api/src", "apps/api/tests"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "N", "UP", "ANN", "ASYNC", "B", "C4", "DTZ", "G", "LOG", "PT", "RET", "RUF", "S", "SIM", "T20"]
+
+[tool.ruff.lint.per-file-ignores]
+"apps/api/tests/**" = ["S101"]
+
+[tool.mypy]
+strict = true
+files = ["apps/api/src", "apps/api/tests"]
+mypy_path = ["apps/api/src"]
+explicit_package_bases = true
+plugins = ["pydantic.mypy"]
+
+[tool.pytest.ini_options]
+testpaths = ["apps/api/tests"]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+addopts = ["--strict-markers", "--strict-config", "-m", "not external"]
+filterwarnings = ["error"]
+markers = [
+    "db: needs a PostgreSQL server (set PP_TEST_DATABASE_URL)",
+    "external: calls a real external API; never run in CI",
+]
+
+[tool.coverage.run]
+source = ["apps/api/src/prompt_puzzle"]
+branch = true
+concurrency = ["thread", "greenlet"]
+
+[tool.coverage.report]
+fail_under = 80
+show_missing = true
