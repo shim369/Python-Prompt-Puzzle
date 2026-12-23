@@ -1,5 +1,6 @@
-"""Request ID and access logging."""
+"""Request ID, access logging and request size limits."""
 
+import json
 import re
 import time
 from uuid import uuid4
@@ -50,3 +51,55 @@ class RequestContextMiddleware:
                     status=status,
                     duration_ms=round((time.perf_counter() - started) * 1000, 2),
                 )
+
+
+class BodySizeLimitMiddleware:
+    """Rejects large bodies before they are read into memory.
+
+    A body must declare its size up front: chunked uploads, whose size is unknown until
+    read, are refused. OpenAI SDKs always send Content-Length.
+    """
+
+    def __init__(self, app: ASGIApp, max_bytes: int) -> None:
+        self.app = app
+        self.max_bytes = max_bytes
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if scope["type"] == "http" and scope["method"] in {"POST", "PUT", "PATCH"}:
+            length = Headers(scope=scope).get("content-length")
+            if length is None or not length.isdigit():
+                await _reject(send, 411, "length_required", "send a Content-Length header")
+                return
+            if int(length) > self.max_bytes:
+                await _reject(
+                    send,
+                    413,
+                    "request_too_large",
+                    f"the body must be at most {self.max_bytes} bytes",
+                )
+                return
+        await self.app(scope, receive, send)
+
+
+async def _reject(send: Send, status: int, code: str, message: str) -> None:
+    body = json.dumps(
+        {
+            "error": {
+                "message": message,
+                "type": "invalid_request_error",
+                "code": code,
+                "param": None,
+            }
+        }
+    ).encode()
+    await send(
+        {
+            "type": "http.response.start",
+            "status": status,
+            "headers": [
+                (b"content-type", b"application/json"),
+                (b"content-length", str(len(body)).encode()),
+            ],
+        }
+    )
+    await send({"type": "http.response.body", "body": body})
