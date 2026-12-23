@@ -19,7 +19,7 @@ Python 3.15 を採用する。主要な依存は 3.15.3 で、すべてビルド
 | Pydantic | 2.14.4 | api |
 | SQLAlchemy | 2.1.10 | api |
 | Alembic | 1.20.1 | api |
-| openai | 3.73.0 | フェーズ2で追加 |
+| openai | 3.76.1 | api(フェーズ2、2026-12-24 時点) |
 | tiktoken | 0.14.0 | フェーズ3で追加 |
 | Chainlit | 2.12.0 | フェーズ6で追加([0002](0002-chainlit-standalone-project.md)) |
 | Next.js | 16.5.3 | フェーズ4で追加 |
@@ -44,7 +44,7 @@ Chainlit は 2.12.0 が最新のままで、次の 2 件に修正版がない。
 
 | 項目 | 確認した内容 |
 | --- | --- |
-| 無料で使えるテキスト生成モデルの例 | Gemini 4 Hydrogen、3.8 Flash、3.6 Flash、3.5 Flash-Lite、3.1 Flash-Lite、2.5 Flash-Lite |
+| 無料で使えるテキスト生成モデルの例 | Gemini 3.5 Flash-Lite(安定版 `gemini-3.5-flash-lite`。採用)、Gemini 4 Hydrogen、3.8 Flash、3.6 Flash、3.1 Flash-Lite、2.5 Flash-Lite |
 | 無料枠がないモデルの例 | Gemini 4 Carbon、4 Neon、3.1 Pro Preview |
 | 上限の単位 | 毎分リクエスト数、毎分入力トークン数、1 日リクエスト数。API キー単位ではなくプロジェクト単位 |
 | 1 日の区切り | 太平洋時間の 0 時 |

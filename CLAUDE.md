@@ -19,6 +19,7 @@
 - 秘密情報をコード、テスト、ログ、コミットに入れない
 - ログの値は必ずキーワード引数で渡す。文章に埋め込むと伏せ字が効かない(docs/adr/0005)
 - 外部 LLM を呼ぶプロバイダーは必ず `QuotaGuardedProvider` で包む(docs/adr/0003)
+- LLM の呼び出しは、ゲームからも必ず `GatewayService` を通す。制限と監査ログがここで掛かる(docs/adr/0006)
 - DB の接続先は `PP_DATABASE_URL` だけで切り替える。外部ホストでは TLS 必須(docs/adr/0004)
 - 外部 API を呼ぶテストには `external` マーカーを付ける。CI では実行しない
 - 全関数に型ヒントを付け、mypy strict を通す
@@ -36,7 +37,9 @@ uv run ruff check . && uv run ruff format --check .
 uv run mypy
 uv run --env-file .env pytest --cov       # .env がないと DB のテストはスキップされる
 uv run alembic -c apps/api/alembic.ini upgrade head
-uv run alembic -c apps/api/alembic.ini revision --autogenerate --rev-id 0002 -m "add api keys"
+uv run alembic -c apps/api/alembic.ini revision --autogenerate --rev-id 0003 -m "add puzzles"
 uv run uvicorn --factory prompt_puzzle.main:create_app --reload --no-access-log
+uv run --env-file .env prompt-puzzle --help   # テナントと API キーの管理
+uv run --env-file .env pytest -m external     # 実際の Gemini を呼ぶテスト。CI では実行しない
 docker build -f apps/api/Dockerfile -t prompt-puzzle-api .
 ```

@@ -6,12 +6,12 @@ LLM の呼び出しは、OpenAI 互換の自作ゲートウェイに集めます
 
 ## 現在の状態
 
-全8フェーズのうち、フェーズ1(土台)まで実装しています。まだ遊べません。
+全8フェーズのうち、フェーズ2(LLM ゲートウェイ)まで実装しています。ゲームはまだ遊べません。
 
 | フェーズ | 内容 | 状態 |
 | --- | --- | --- |
 | 1 | 土台(API の骨組み、DB、ログ、CI) | 完了 |
-| 2 | LLM ゲートウェイ | 未着手 |
+| 2 | LLM ゲートウェイ | 完了 |
 | 3 | ゲーム API と採点 | 未着手 |
 | 4 | ゲーム画面 | 未着手 |
 | 5 | LLM の評価 | 未着手 |
@@ -69,6 +69,26 @@ curl localhost:8000/readyz    # DB に接続できるか
 
 API の仕様は <http://localhost:8000/docs> で見られます。
 
+## LLM ゲートウェイを試す
+
+OpenAI 互換なので、OpenAI の SDK や curl からそのまま呼べます。テナントと API キーは CLI で作ります。キーは一度しか表示されません。
+
+```sh
+uv run --env-file .env prompt-puzzle create-tenant demo
+uv run --env-file .env prompt-puzzle create-key demo     # pp_... が表示される
+
+curl localhost:8000/v1/chat/completions \
+  -H "Authorization: Bearer pp_..." -H "Content-Type: application/json" \
+  -d '{"model": "mock", "messages": [{"role": "user", "content": "hi"}]}'
+```
+
+| モデル名 | 送り先 | 使う条件 |
+| --- | --- | --- |
+| `mock` | 決まった答えを返す Mock | 常に使える |
+| `default` | Gemini 3.5 Flash-Lite | `.env` に `PP_GEMINI_API_KEY` を設定する |
+
+`PP_MODEL_ROUTES` でモデル名と送り先の対応を変えられます。Ollama は `PP_OLLAMA_BASE_URL` を設定すると使えます。Gemini の無料枠を守るため、ゲートウェイ全体の毎分・毎日の上限を手前に設けています。上限に近づいたり Gemini が応答しなくなったりすると、Mock が答えるデモモードに切り替わります。応答ヘッダーの `X-PP-Provider` が `mock` なら、デモモードの答えです。
+
 ## テスト
 
 ```sh
@@ -86,3 +106,5 @@ DB を使うテストは一時データベースを作るので、開発用の�
 - [0003 LLM プロバイダーの抽象化とデモモード](docs/adr/0003-provider-interface-and-demo-mode.md)
 - [0004 Neon とローカルを接続文字列だけで切り替える](docs/adr/0004-database-connection.md)
 - [0005 ログにプロンプト本文と秘密情報を残さない](docs/adr/0005-logging-without-prompts.md)
+- [0006 ゲートウェイの認証、制限、監査](docs/adr/0006-gateway-limits-and-audit.md)
+- [0007 管理 API より先に CLI でテナントとキーを管理する](docs/adr/0007-admin-cli-before-admin-api.md)
