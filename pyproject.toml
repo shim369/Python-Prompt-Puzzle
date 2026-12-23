@@ -40,7 +40,7 @@ select = ["E", "F", "W", "I", "N", "UP", "ANN", "ASYNC", "B", "C4", "DTZ", "G", 
 [tool.mypy]
 strict = true
 files = ["apps/api/src", "apps/api/tests"]
-mypy_path = ["apps/api/src"]
+mypy_path = ["apps/api/src", "apps/api/tests"]
 explicit_package_bases = true
 plugins = ["pydantic.mypy"]
 
