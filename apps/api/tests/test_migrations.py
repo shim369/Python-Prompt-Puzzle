@@ -32,8 +32,10 @@ def test_migrations_apply_match_models_and_revert(
     config = Config(ALEMBIC_INI)
 
     command.upgrade(config, "head")
-    assert "tenants" in asyncio.run(_table_names(database_url))
+    assert {"tenants", "api_keys", "rate_counters", "audit_logs"} <= asyncio.run(
+        _table_names(database_url)
+    )
     command.check(config)  # fails if the models and migrations have drifted apart
 
     command.downgrade(config, "base")
-    assert "tenants" not in asyncio.run(_table_names(database_url))
+    assert asyncio.run(_table_names(database_url)) <= {"alembic_version"}
