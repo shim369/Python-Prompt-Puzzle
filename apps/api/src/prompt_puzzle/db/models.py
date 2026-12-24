@@ -1,6 +1,7 @@
 """ORM models."""
 
 from datetime import datetime
+from typing import Any
 from uuid import UUID, uuid7
 
 from sqlalchemy import (
@@ -11,10 +12,12 @@ from sqlalchemy import (
     MetaData,
     String,
     Text,
+    UniqueConstraint,
     false,
     func,
     true,
 )
+from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
 
@@ -97,3 +100,75 @@ class AuditLog(Base):
     # Stored only when PP_AUDIT_STORE_CONTENT is true.
     prompt_content: Mapped[str | None] = mapped_column(Text)
     completion_content: Mapped[str | None] = mapped_column(Text)
+
+
+class Player(Base):
+    """An anonymous player, identified by a signed cookie."""
+
+    __tablename__ = "players"
+
+    id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid7)
+    nickname: Mapped[str] = mapped_column(String(20))
+    # When the player accepted the terms (Gemini data use, 18 or older).
+    consented_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    # Set by an operator to keep the player's records out of rankings.
+    is_hidden: Mapped[bool] = mapped_column(server_default=false())
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class Puzzle(Base):
+    __tablename__ = "puzzles"
+
+    id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid7)
+    slug: Mapped[str] = mapped_column(String(50), unique=True)
+    difficulty: Mapped[int]
+    sort_order: Mapped[int]
+    published: Mapped[bool]
+    input_text: Mapped[str] = mapped_column(Text)
+    max_tokens: Mapped[int]
+    runs: Mapped[int]
+    llm_judged: Mapped[bool]
+    rule: Mapped[dict[str, Any]] = mapped_column(JSONB)
+    reference_answers: Mapped[list[str]] = mapped_column(JSONB)
+    texts: Mapped[dict[str, Any]] = mapped_column(JSONB)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class PromptVersion(Base):
+    """Versioned prompts per puzzle. Only `judge` exists so far; rows are never changed."""
+
+    __tablename__ = "prompt_versions"
+    __table_args__ = (UniqueConstraint("puzzle_id", "kind", "version"),)
+
+    id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid7)
+    puzzle_id: Mapped[UUID] = mapped_column(ForeignKey("puzzles.id"))
+    kind: Mapped[str] = mapped_column(String(20))
+    version: Mapped[int]
+    body: Mapped[str] = mapped_column(Text)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class Submission(Base):
+    __tablename__ = "submissions"
+    __table_args__ = (
+        Index("ix_submissions_ranking", "puzzle_id", "status", "prompt_tokens", "created_at"),
+        Index("ix_submissions_player_id_created_at", "player_id", "created_at"),
+    )
+
+    id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid7)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    player_id: Mapped[UUID] = mapped_column(ForeignKey("players.id"))
+    puzzle_id: Mapped[UUID] = mapped_column(ForeignKey("puzzles.id"))
+    attempt: Mapped[int]
+    # passed, failed, disqualified or demo. Only `passed` is ranked.
+    status: Mapped[str] = mapped_column(String(20))
+    reason_code: Mapped[str] = mapped_column(String(40))
+    reason: Mapped[str] = mapped_column(String(300))
+    # The score: the prompt's length in o200k_base tokens.
+    prompt_tokens: Mapped[int]
+    # Kept only for passed submissions, which the ranking needs; others are discarded.
+    prompt: Mapped[str | None] = mapped_column(Text)
+    model: Mapped[str | None] = mapped_column(String(100))
+    judge_version: Mapped[int | None]
+    # Everything the submission cost upstream, judge calls included.
+    llm_tokens: Mapped[int] = mapped_column(server_default="0")
