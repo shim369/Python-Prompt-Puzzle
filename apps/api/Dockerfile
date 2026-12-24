@@ -16,11 +16,16 @@ RUN --mount=type=cache,target=/root/.cache/uv \
 COPY apps/api apps/api
 RUN --mount=type=cache,target=/root/.cache/uv \
     uv sync --locked --no-dev --package prompt-puzzle-api --no-editable
+# The tokenizer vocabulary, fetched now and checked against tiktoken's built-in hash, so the
+# container never downloads anything at run time.
+ENV TIKTOKEN_CACHE_DIR=/app/tiktoken
+RUN /app/.venv/bin/python -c "import tiktoken; tiktoken.get_encoding('o200k_base')"
 
 FROM python:3.15.3-slim-trixie@sha256:b70a7fb3e60ceaf202ec9643be7d05cfddd334840ec58c54cda64242d743e41d
 ENV PATH=/app/.venv/bin:$PATH \
     PYTHONDONTWRITEBYTECODE=1 \
-    PYTHONUNBUFFERED=1
+    PYTHONUNBUFFERED=1 \
+    TIKTOKEN_CACHE_DIR=/app/tiktoken
 # Debian security fixes newer than the pinned base image. pip is not needed at run time, and
 # removing it also removes the outdated setuptools it bundles.
 RUN apt-get update \
@@ -28,6 +33,7 @@ RUN apt-get update \
     && rm -rf /var/lib/apt/lists/* /usr/local/bin/pip* /usr/local/lib/python3.15/site-packages/pip*
 WORKDIR /app
 COPY --from=builder /app/.venv .venv
+COPY --from=builder /app/tiktoken tiktoken
 COPY apps/api/alembic.ini .
 USER 10001:10001
 EXPOSE 8000
