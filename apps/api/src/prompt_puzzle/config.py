@@ -58,7 +58,16 @@ class Settings(BaseSettings):
     # Ollama is enabled by setting its URL, for example http://localhost:11434/v1.
     ollama_base_url: str | None = None
 
-    @field_validator("gemini_api_key", "ollama_base_url", mode="before")
+    # Game. Without a session secret, players cannot start sessions.
+    session_secret: SecretStr | None = Field(default=None, min_length=32)
+    session_cookie_secure: bool = True
+    game_tenant: str = Field(default="game", max_length=100)
+    game_model: str = Field(default="default", max_length=100)
+    judge_model: str = Field(default="default", max_length=100)
+    player_requests_per_minute: int = Field(default=10, ge=1)
+    player_tokens_per_day: int = Field(default=20_000, ge=1)
+
+    @field_validator("gemini_api_key", "ollama_base_url", "session_secret", mode="before")
     @classmethod
     def _blank_means_unset(cls, value: object) -> object:
         # `PP_GEMINI_API_KEY=` in a copied .env.example must not enable Gemini with no key.

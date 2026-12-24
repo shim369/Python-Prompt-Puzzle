@@ -1,6 +1,14 @@
+import asyncio
+
 import pytest
+from sqlalchemy import select
 
 from prompt_puzzle.cli import main
+from prompt_puzzle.config import Settings
+from prompt_puzzle.db.engine import create_engine
+from prompt_puzzle.db.models import PromptVersion
+from prompt_puzzle.game.admin import sync_puzzles
+from prompt_puzzle.game.content import load_definitions
 
 pytestmark = pytest.mark.db
 
@@ -51,3 +59,47 @@ def test_tenants_can_be_disabled_and_enabled(
     assert main(["disable-tenant", "acme"]) == 0
     assert main(["enable-tenant", "acme"]) == 0
     assert main(["create-key", "acme", "--expires-in-days", "0"]) == 0
+
+
+def test_setup_game_is_repeatable(
+    migrated_database_url: str, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    monkeypatch.setenv("PP_DATABASE_URL", migrated_database_url)
+
+    assert main(["setup-game"]) == 0
+    assert capsys.readouterr().out == (
+        "game tenant game: created; puzzles: 10 created, 0 updated, 1 new judge prompt versions\n"
+    )
+    assert main(["setup-game"]) == 0
+    assert capsys.readouterr().out == (
+        "game tenant game: ok; puzzles: 0 created, 10 updated, 0 new judge prompt versions\n"
+    )
+    assert main(["list-keys"]) == 0
+    assert "game-internal" in capsys.readouterr().out
+
+
+def test_changed_judge_prompts_get_a_new_version(migrated_database_url: str) -> None:
+    async def run() -> list[tuple[int, str]]:
+        engine = create_engine(Settings(database_url=migrated_database_url))
+        try:
+            definitions = load_definitions()
+            await sync_puzzles(engine, definitions)
+            changed = [
+                d.model_copy(update={"judge_prompt": "Stricter rubric."}) if d.judge_prompt else d
+                for d in definitions
+            ]
+            assert (await sync_puzzles(engine, changed)).new_judge_versions == 1
+            async with engine.connect() as connection:
+                rows = await connection.execute(
+                    select(PromptVersion.version, PromptVersion.body).order_by(
+                        PromptVersion.version
+                    )
+                )
+                return [(version, body) for version, body in rows]
+        finally:
+            await engine.dispose()
+
+    versions = asyncio.run(run())
+
+    assert [version for version, _ in versions] == [1, 2]
+    assert versions[1][1] == "Stricter rubric."

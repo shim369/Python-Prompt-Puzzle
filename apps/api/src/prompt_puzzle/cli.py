@@ -12,6 +12,8 @@ from datetime import timedelta
 from prompt_puzzle.clock import utc_now
 from prompt_puzzle.config import Settings
 from prompt_puzzle.db.engine import create_engine
+from prompt_puzzle.game import admin as game_admin
+from prompt_puzzle.game.content import load_definitions
 from prompt_puzzle.gateway import admin
 
 
@@ -32,6 +34,10 @@ def _parser() -> argparse.ArgumentParser:
     key.add_argument("--name", default="default")
     key.add_argument("--requests-per-minute", type=int, default=30)
     key.add_argument("--expires-in-days", type=int, default=90, help="0 for no expiry")
+
+    commands.add_parser(
+        "setup-game", help="create the game's tenant and load puzzles.toml (safe to repeat)"
+    )
 
     commands.add_parser("list-keys", help="list keys by prefix; keys themselves are not stored")
     commands.add_parser("revoke-key", help="revoke a key by its prefix").add_argument("prefix")
@@ -77,6 +83,15 @@ async def _run(args: argparse.Namespace) -> None:
                     out.write(
                         f"{key.prefix}  {key.tenant}  {key.name}  {state}  expires {expiry}\n"
                     )
+            case "setup-game":
+                settings = Settings()
+                created = await game_admin.ensure_game_tenant(engine, settings.game_tenant)
+                report = await game_admin.sync_puzzles(engine, load_definitions())
+                out.write(
+                    f"game tenant {settings.game_tenant}: {'created' if created else 'ok'}; "
+                    f"puzzles: {report.created} created, {report.updated} updated, "
+                    f"{report.new_judge_versions} new judge prompt versions\n"
+                )
             case "revoke-key":
                 await admin.revoke_api_key(engine, args.prefix, now=utc_now())
                 out.write(f"revoked {args.prefix}\n")
