@@ -6,13 +6,13 @@ LLM の呼び出しは、OpenAI 互換の自作ゲートウェイに集めます
 
 ## 現在の状態
 
-全8フェーズのうち、フェーズ2(LLM ゲートウェイ)まで実装しています。ゲームはまだ遊べません。
+全8フェーズのうち、フェーズ3(ゲーム API と採点)まで実装しています。ゲーム画面はまだなく、API から遊べます。
 
 | フェーズ | 内容 | 状態 |
 | --- | --- | --- |
 | 1 | 土台(API の骨組み、DB、ログ、CI) | 完了 |
 | 2 | LLM ゲートウェイ | 完了 |
-| 3 | ゲーム API と採点 | 未着手 |
+| 3 | ゲーム API と採点 | 完了 |
 | 4 | ゲーム画面 | 未着手 |
 | 5 | LLM の評価 | 未着手 |
 | 6 | 管理コンソール | 未着手 |
@@ -57,6 +57,7 @@ cp .env.example .env
 uv sync
 docker compose up -d --wait postgres
 uv run alembic -c apps/api/alembic.ini upgrade head
+uv run --env-file .env prompt-puzzle setup-game   # ゲーム用のテナントとお題を DB に入れる
 uv run uvicorn --factory prompt_puzzle.main:create_app --no-access-log
 ```
 
@@ -89,6 +90,23 @@ curl localhost:8000/v1/chat/completions \
 
 `PP_MODEL_ROUTES` でモデル名と送り先の対応を変えられます。Ollama は `PP_OLLAMA_BASE_URL` を設定すると使えます。Gemini の無料枠を守るため、ゲートウェイ全体の毎分・毎日の上限を手前に設けています。上限に近づいたり Gemini が応答しなくなったりすると、Mock が答えるデモモードに切り替わります。応答ヘッダーの `X-PP-Provider` が `mock` なら、デモモードの答えです。
 
+## ゲーム API を試す
+
+`.env` の `PP_SESSION_SECRET` を設定してから起動します。Gemini のキーがないときは `PP_GAME_MODEL=mock` にすると、すべての送信がデモモード(採点なし)になります。
+
+```sh
+# 参加(18歳以上であることと、入力が Gemini API に送られることへの同意が必要)
+curl -c jar -X POST localhost:8000/game/session \
+  -H "Content-Type: application/json" -d '{"nickname": "alice", "accept_terms": true}'
+
+curl -b jar "localhost:8000/game/puzzles?lang=ja"
+curl -b jar -X POST localhost:8000/game/puzzles/uppercase/submissions \
+  -H "Content-Type: application/json" -d '{"prompt": "Uppercase:"}'
+curl localhost:8000/game/puzzles/uppercase/ranking
+```
+
+スコアはプロンプトのトークン数(tiktoken の `o200k_base`)です。プロンプトに模範解答を書くと失格になります。お題は [puzzles.toml](apps/api/src/prompt_puzzle/game/puzzles.toml) にあり、変えたら `setup-game` をもう一度実行します。
+
 ## テスト
 
 ```sh
@@ -108,3 +126,5 @@ DB を使うテストは一時データベースを作るので、開発用の�
 - [0005 ログにプロンプト本文と秘密情報を残さない](docs/adr/0005-logging-without-prompts.md)
 - [0006 ゲートウェイの認証、制限、監査](docs/adr/0006-gateway-limits-and-audit.md)
 - [0007 管理 API より先に CLI でテナントとキーを管理する](docs/adr/0007-admin-cli-before-admin-api.md)
+- [0008 ゲームの採点、不正対策、ランキング](docs/adr/0008-game-scoring-and-ranking.md)
+- [0009 トークン数は tiktoken の o200k_base で数え、語彙はイメージに入れる](docs/adr/0009-tokenizer-in-the-image.md)

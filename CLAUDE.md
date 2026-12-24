@@ -37,9 +37,10 @@ uv run ruff check . && uv run ruff format --check .
 uv run mypy
 uv run --env-file .env pytest --cov       # .env がないと DB のテストはスキップされる
 uv run alembic -c apps/api/alembic.ini upgrade head
-uv run alembic -c apps/api/alembic.ini revision --autogenerate --rev-id 0003 -m "add puzzles"
+uv run alembic -c apps/api/alembic.ini revision --autogenerate --rev-id 0004 -m "describe the change"
 uv run uvicorn --factory prompt_puzzle.main:create_app --reload --no-access-log
 uv run --env-file .env prompt-puzzle --help   # テナントと API キーの管理
+uv run --env-file .env prompt-puzzle setup-game   # ゲームのテナントと puzzles.toml を DB に反映
 uv run --env-file .env pytest -m external     # 実際の Gemini を呼ぶテスト。CI では実行しない
 docker build -f apps/api/Dockerfile -t prompt-puzzle-api .
 ```
