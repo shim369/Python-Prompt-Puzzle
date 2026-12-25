@@ -16,6 +16,8 @@
 
 - 運用費は 0 円。有料になりうるリソースは作らない。無料枠の条件は docs/adr/0001
 - パッケージ管理は uv だけ。依存を変えたら uv.lock も更新する。pip は使わない
+- apps/web(Next.js)だけは npm。バージョンを固定し、package-lock.json も更新する(docs/adr/0011)
+- ゲーム API はブラウザに公開しない。画面からは Next.js のサーバー側で呼ぶ(docs/adr/0010)
 - 秘密情報をコード、テスト、ログ、コミットに入れない
 - ログの値は必ずキーワード引数で渡す。文章に埋め込むと伏せ字が効かない(docs/adr/0005)
 - 外部 LLM を呼ぶプロバイダーは必ず `QuotaGuardedProvider` で包む(docs/adr/0003)
@@ -43,4 +45,15 @@ uv run --env-file .env prompt-puzzle --help   # テナントと API キーの管
 uv run --env-file .env prompt-puzzle setup-game   # ゲームのテナントと puzzles.toml を DB に反映
 uv run --env-file .env pytest -m external     # 実際の Gemini を呼ぶテスト。CI では実行しない
 docker build -f apps/api/Dockerfile -t prompt-puzzle-api .
+```
+
+ゲーム画面は apps/web で実行する(Node.js 26)。
+
+```sh
+npm ci
+npm run dev                               # http://localhost:3000(先に API を起動)
+npm run lint && npm run typecheck
+npm run test:coverage                     # Vitest
+npm run test:e2e                          # Playwright。偽の LLM と API も起動する
+docker build -t prompt-puzzle-web .
 ```

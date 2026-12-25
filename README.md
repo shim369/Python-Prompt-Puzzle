@@ -6,14 +6,14 @@ LLM の呼び出しは、OpenAI 互換の自作ゲートウェイに集めます
 
 ## 現在の状態
 
-全8フェーズのうち、フェーズ3(ゲーム API と採点)まで実装しています。ゲーム画面はまだなく、API から遊べます。
+全8フェーズのうち、フェーズ4(ゲーム画面)まで実装しています。ローカルでブラウザから遊べます。
 
 | フェーズ | 内容 | 状態 |
 | --- | --- | --- |
 | 1 | 土台(API の骨組み、DB、ログ、CI) | 完了 |
 | 2 | LLM ゲートウェイ | 完了 |
 | 3 | ゲーム API と採点 | 完了 |
-| 4 | ゲーム画面 | 未着手 |
+| 4 | ゲーム画面 | 完了 |
 | 5 | LLM の評価 | 未着手 |
 | 6 | 管理コンソール | 未着手 |
 | 7 | Azure へのデプロイ | 未着手 |
@@ -40,7 +40,7 @@ Gemini の無料枠の上限に近づくと、Mock が答えるデモモード�
 | ディレクトリ | 内容 |
 | --- | --- |
 | `apps/api` | ゲーム API と LLM ゲートウェイ(Python 3.15、FastAPI) |
-| `apps/web` | ゲーム画面 |
+| `apps/web` | ゲーム画面(Next.js、TypeScript) |
 | `apps/admin` | 管理コンソール(Python 3.13 の独立プロジェクト) |
 | `evals` | LLM の評価 |
 | `infra` | Bicep |
@@ -69,6 +69,14 @@ curl localhost:8000/readyz    # DB に接続できるか
 ```
 
 API の仕様は <http://localhost:8000/docs> で見られます。
+
+ゲーム画面は別のターミナルで起動します(Node.js 26 が必要)。<http://localhost:3000> を開くと遊べます。Gemini のキーがないときは、`.env` の `PP_GAME_MODEL=mock` のとおり、すべての挑戦がデモモード(採点なし)になります。
+
+```sh
+cd apps/web
+npm ci
+npm run dev
+```
 
 ## LLM ゲートウェイを試す
 
@@ -113,9 +121,13 @@ curl localhost:8000/game/puzzles/uppercase/ranking
 uv run ruff check .
 uv run mypy
 uv run --env-file .env pytest --cov
+
+cd apps/web
+npm run lint && npm run typecheck && npm run test:coverage
+npm run test:e2e    # 偽の LLM、API、画面を起動して通しで確かめる
 ```
 
-DB を使うテストは一時データベースを作るので、開発用のデータには触れません。CI では、依存関係(pip-audit)、秘密情報の混入(gitleaks)、コンテナイメージ(Trivy)も検査します。
+DB を使うテストは一時データベースを作るので、開発用のデータには触れません。E2E は名前が `_e2e` で終わるデータベースを毎回作り直します(準備は [apps/web/README.md](apps/web/README.md))。CI では、依存関係(pip-audit、npm audit)、秘密情報の混入(gitleaks)、コンテナイメージ(Trivy)も検査し、Dependabot が依存の更新を提案します。
 
 ## 設計判断
 
@@ -128,3 +140,5 @@ DB を使うテストは一時データベースを作るので、開発用の�
 - [0007 管理 API より先に CLI でテナントとキーを管理する](docs/adr/0007-admin-cli-before-admin-api.md)
 - [0008 ゲームの採点、不正対策、ランキング](docs/adr/0008-game-scoring-and-ranking.md)
 - [0009 トークン数は tiktoken の o200k_base で数え、語彙はイメージに入れる](docs/adr/0009-tokenizer-in-the-image.md)
+- [0010 ゲーム画面は Next.js のサーバー側から API を呼ぶ](docs/adr/0010-game-screen-architecture.md)
+- [0011 ゲーム画面のツールとバージョン](docs/adr/0011-frontend-toolchain.md)
