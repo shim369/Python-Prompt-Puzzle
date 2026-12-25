@@ -6,7 +6,7 @@ LLM の呼び出しは、OpenAI 互換の自作ゲートウェイに集めます
 
 ## 現在の状態
 
-全8フェーズのうち、フェーズ5(LLM の評価)まで実装しています。ローカルでブラウザから遊べます。
+全8フェーズのうち、フェーズ6(管理)まで実装しています。ローカルでブラウザから遊べます。
 
 | フェーズ | 内容 | 状態 |
 | --- | --- | --- |
@@ -15,7 +15,7 @@ LLM の呼び出しは、OpenAI 互換の自作ゲートウェイに集めます
 | 3 | ゲーム API と採点 | 完了 |
 | 4 | ゲーム画面 | 完了 |
 | 5 | LLM の評価 | 完了 |
-| 6 | 管理コンソール | 未着手 |
+| 6 | 管理 API と管理コンソール | 完了 |
 | 7 | Azure へのデプロイ | 未着手 |
 | 8 | 運用設計 | 未着手 |
 
@@ -57,7 +57,7 @@ cp .env.example .env
 uv sync
 docker compose up -d --wait postgres
 uv run alembic -c apps/api/alembic.ini upgrade head
-uv run --env-file .env prompt-puzzle setup-game   # ゲーム用のテナントとお題を DB に入れる
+uv run --env-file .env prompt-puzzle setup-game   # ゲーム用のテナントと、DB にないお題を入れる
 uv run uvicorn --factory prompt_puzzle.main:create_app --no-access-log
 ```
 
@@ -113,7 +113,7 @@ curl -b jar -X POST localhost:8000/game/puzzles/uppercase/submissions \
 curl localhost:8000/game/puzzles/uppercase/ranking
 ```
 
-スコアはプロンプトのトークン数(tiktoken の `o200k_base`)です。プロンプトに模範解答を書くと失格になります。お題は [puzzles.toml](apps/api/src/prompt_puzzle/game/puzzles.toml) にあり、変えたら `setup-game` をもう一度実行します。
+スコアはプロンプトのトークン数(tiktoken の `o200k_base`)です。プロンプトに模範解答を書くと失格になります。お題は最初に [puzzles.toml](apps/api/src/prompt_puzzle/game/puzzles.toml) から DB に入り、その後は DB が正本です。管理 API(管理コンソール)で編集し、`prompt-puzzle export-puzzles` で TOML に書き出せます。puzzles.toml の内容で上書きするときは `setup-game --overwrite` を使います。
 
 ## テスト
 
@@ -122,12 +122,21 @@ uv run ruff check .
 uv run mypy
 uv run --env-file .env pytest --cov
 
+# 管理コンソール(Python 3.13)
+(cd apps/admin && uv run ruff check . && uv run mypy && uv run pytest --cov)
+
 cd apps/web
 npm run lint && npm run typecheck && npm run test:coverage
 npm run test:e2e    # 偽の LLM、API、画面を起動して通しで確かめる
 ```
 
 DB を使うテストは一時データベースを作るので、開発用のデータには触れません。E2E は名前が `_e2e` で終わるデータベースを毎回作り直します(準備は [apps/web/README.md](apps/web/README.md))。CI では、依存関係(pip-audit、npm audit)、秘密情報の混入(gitleaks)、コンテナイメージ(Trivy)も検査し、Dependabot が依存の更新を提案します。
+
+## 管理
+
+管理 API(`/admin`)は管理用の API キーだけが使えます。管理キーは CLI で発行します(`prompt-puzzle create-key <tenant> --admin`)。お題の編集と公開、システム用・採点用プロンプトの版の管理と差し戻し、テナントとキー、使用量を扱い、変更はすべて監査ログに残ります。
+
+管理コンソール([apps/admin](apps/admin/README.md))は Chainlit の画面で、管理 API を呼びます。Prompt Lab では、1 つのプロンプトを複数のモデルとプロンプトの版で試し、結果を並べられます。Chainlit 2.12.0 には未修正の脆弱性があるため、Microsoft Entra ID の認証の内側だけで動かし、使わない機能を止めています。修正版が出ない場合の置き換えの判断は [ADR 0015](docs/adr/0015-admin-console.md) に記録しています。
 
 ## 評価
 
@@ -147,3 +156,6 @@ DB を使うテストは一時データベースを作るので、開発用の�
 - [0010 ゲーム画面は Next.js のサーバー側から API を呼ぶ](docs/adr/0010-game-screen-architecture.md)
 - [0011 ゲーム画面のツールとバージョン](docs/adr/0011-frontend-toolchain.md)
 - [0012 評価: ゴールデンデータセットと評価スクリプト](docs/adr/0012-evaluation.md)
+- [0013 管理 API の認証と監査](docs/adr/0013-admin-api.md)
+- [0014 お題の正本は DB、プロンプトは版で管理する](docs/adr/0014-puzzle-source-and-prompt-versions.md)
+- [0015 管理コンソール(Chainlit)の構成と守り](docs/adr/0015-admin-console.md)

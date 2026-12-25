@@ -42,10 +42,19 @@ uv run alembic -c apps/api/alembic.ini upgrade head
 uv run alembic -c apps/api/alembic.ini revision --autogenerate --rev-id 0004 -m "describe the change"
 uv run uvicorn --factory prompt_puzzle.main:create_app --reload --no-access-log
 uv run --env-file .env prompt-puzzle --help   # テナントと API キーの管理
-uv run --env-file .env prompt-puzzle setup-game   # ゲームのテナントと puzzles.toml を DB に反映
+uv run --env-file .env prompt-puzzle setup-game   # ゲームのテナントと、DB にないお題を追加(上書きは --overwrite)
+uv run --env-file .env prompt-puzzle export-puzzles   # DB のお題を TOML で書き出す(DB が正本、docs/adr/0014)
 uv run --env-file .env pytest -m external     # 実際の Gemini を呼ぶテスト。CI では実行しない
 PP_EVAL_API_KEY=... uv run prompt-puzzle-eval run   # ゲートウェイ経由の評価。API を先に起動(evals/README.md)
 docker build -f apps/api/Dockerfile -t prompt-puzzle-api .
+```
+
+管理コンソールは apps/admin で実行する(Python 3.13 の独立プロジェクト)。
+
+```sh
+uv sync
+uv run ruff check . && uv run ruff format --check . && uv run mypy && uv run pytest --cov
+uv run --env-file .env chainlit run app.py --host 127.0.0.1 --port 8001 --headless   # 先に API を起動
 ```
 
 ゲーム画面は apps/web で実行する(Node.js 26)。
