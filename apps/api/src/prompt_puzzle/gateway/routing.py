@@ -49,11 +49,7 @@ def build_router(settings: Settings, engine: AsyncEngine, clock: Clock) -> Model
             timeout_seconds=settings.upstream_timeout_seconds,
             reasoning_effort=settings.gemini_reasoning_effort,
         )
-        limits = UpstreamLimits(
-            requests_per_minute=settings.gemini_requests_per_minute,
-            requests_per_day=settings.gemini_requests_per_day,
-            tokens_per_day=settings.gemini_tokens_per_day,
-        )
+        limits = gemini_limits(settings)
         providers["gemini"] = QuotaGuardedProvider(
             gemini, demo, DatabaseUpstreamQuota(engine, "gemini", limits, clock)
         )
@@ -73,3 +69,11 @@ def build_router(settings: Settings, engine: AsyncEngine, clock: Clock) -> Model
             continue
         routes[model] = Route(provider=provider, upstream_model=upstream_model)
     return ModelRouter(routes)
+
+
+def gemini_limits(settings: Settings) -> UpstreamLimits:
+    return UpstreamLimits(
+        requests_per_minute=settings.gemini_requests_per_minute,
+        requests_per_day=settings.gemini_requests_per_day,
+        tokens_per_day=settings.gemini_tokens_per_day,
+    )
