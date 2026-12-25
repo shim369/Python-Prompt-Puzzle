@@ -21,6 +21,11 @@ dist/
 # Node
 node_modules/
 .next/
+coverage/
+playwright-report/
+test-results/
+*.tsbuildinfo
+next-env.d.ts
 
 # OS
 .DS_Store
