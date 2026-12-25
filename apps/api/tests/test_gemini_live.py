@@ -1,6 +1,7 @@
 """Calls the real Gemini API. Never run in CI: `uv run --env-file .env pytest -m external`."""
 
 import os
+from collections.abc import AsyncIterator
 
 import pytest
 from pydantic import SecretStr
@@ -11,16 +12,20 @@ from prompt_puzzle.providers.openai_compatible import OpenAICompatibleProvider
 pytestmark = pytest.mark.external
 
 GEMINI_URL = "https://generativelanguage.googleapis.com/v1beta/openai/"
+# Read at collection: the autouse fixture in conftest.py removes PP_* variables before each
+# test, so reading the key inside a fixture would always skip.
+GEMINI_KEY = os.environ.get("PP_GEMINI_API_KEY")
 
 
 @pytest.fixture
-def gemini() -> OpenAICompatibleProvider:
-    key = os.environ.get("PP_GEMINI_API_KEY")
-    if not key:
+async def gemini() -> AsyncIterator[OpenAICompatibleProvider]:
+    if not GEMINI_KEY:
         pytest.skip("PP_GEMINI_API_KEY is not set")
-    return OpenAICompatibleProvider(
-        "gemini", GEMINI_URL, SecretStr(key), reasoning_effort="minimal"
+    provider = OpenAICompatibleProvider(
+        "gemini", GEMINI_URL, SecretStr(GEMINI_KEY), reasoning_effort="minimal"
     )
+    yield provider
+    await provider.aclose()
 
 
 def _request(content: str, **options: object) -> ChatRequest:
