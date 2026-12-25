@@ -27,6 +27,7 @@ class Task:
     max_tokens: int
     runs: int
     judge_prompt: str | None
+    system_prompt: str | None = None
 
 
 @dataclass(frozen=True)
@@ -48,9 +49,11 @@ def compose_prompt(prompt: str, puzzle_input: str) -> str:
 
 
 def generation_request(model: str, prompt: str, task: Task) -> ChatRequest:
+    user = ChatMessage(role="user", content=compose_prompt(prompt, task.puzzle_input))
+    system = (ChatMessage(role="system", content=task.system_prompt),) if task.system_prompt else ()
     return ChatRequest(
         model=model,
-        messages=(ChatMessage(role="user", content=compose_prompt(prompt, task.puzzle_input)),),
+        messages=(*system, user),
         temperature=0,
         max_tokens=task.max_tokens,
     )

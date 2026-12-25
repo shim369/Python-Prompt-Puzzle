@@ -1,4 +1,4 @@
-"""Tenant and API key management, used by the CLI until an authenticated admin API exists."""
+"""Tenant and API key management, shared by the CLI and the admin API."""
 
 from dataclasses import dataclass
 from datetime import datetime, timedelta
@@ -51,6 +51,7 @@ async def issue_api_key(
     requests_per_minute: int,
     expires_in: timedelta | None,
     now: datetime,
+    is_admin: bool = False,
 ) -> IssuedKey:
     key = generate_api_key()
     expires_at = now + expires_in if expires_in else None
@@ -66,6 +67,7 @@ async def issue_api_key(
                 key_hash=hash_api_key(key),
                 requests_per_minute=requests_per_minute,
                 expires_at=expires_at,
+                is_admin=is_admin,
             )
         )
     return IssuedKey(key=key, prefix=key[:DISPLAY_PREFIX_LENGTH], expires_at=expires_at)
@@ -93,6 +95,7 @@ class KeySummary:
     created_at: datetime
     expires_at: datetime | None
     revoked_at: datetime | None
+    is_admin: bool
 
 
 async def list_api_keys(engine: AsyncEngine) -> list[KeySummary]:
@@ -104,6 +107,7 @@ async def list_api_keys(engine: AsyncEngine) -> list[KeySummary]:
             ApiKey.created_at,
             ApiKey.expires_at,
             ApiKey.revoked_at,
+            ApiKey.is_admin,
         )
         .join(Tenant, Tenant.id == ApiKey.tenant_id)
         .order_by(ApiKey.created_at)

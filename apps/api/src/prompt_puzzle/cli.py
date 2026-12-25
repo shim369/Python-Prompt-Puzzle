@@ -1,6 +1,7 @@
 """Operator commands: `uv run prompt-puzzle --help`.
 
-Tenants and API keys are managed here until the admin API gains authentication (phase 6).
+Anyone who can reach the database can run these, so this is also where admin keys for the
+admin API are issued.
 """
 
 import argparse
@@ -8,12 +9,13 @@ import asyncio
 import sys
 from collections.abc import Sequence
 from datetime import timedelta
+from pathlib import Path
 
 from prompt_puzzle.clock import utc_now
 from prompt_puzzle.config import Settings
 from prompt_puzzle.db.engine import create_engine
 from prompt_puzzle.game import admin as game_admin
-from prompt_puzzle.game.content import load_definitions
+from prompt_puzzle.game.content import dump_definitions, load_definitions
 from prompt_puzzle.gateway import admin
 
 
@@ -34,10 +36,20 @@ def _parser() -> argparse.ArgumentParser:
     key.add_argument("--name", default="default")
     key.add_argument("--requests-per-minute", type=int, default=30)
     key.add_argument("--expires-in-days", type=int, default=90, help="0 for no expiry")
+    key.add_argument("--admin", action="store_true", help="may also call the admin API")
 
-    commands.add_parser(
-        "setup-game", help="create the game's tenant and load puzzles.toml (safe to repeat)"
+    setup = commands.add_parser(
+        "setup-game",
+        help="create the game's tenant and add puzzles from puzzles.toml that are missing",
     )
+    setup.add_argument(
+        "--overwrite",
+        action="store_true",
+        help="also replace existing puzzles with puzzles.toml, discarding admin API edits",
+    )
+
+    export = commands.add_parser("export-puzzles", help="write the puzzles in the database as TOML")
+    export.add_argument("--out", type=Path, help="default: standard output")
 
     commands.add_parser("list-keys", help="list keys by prefix; keys themselves are not stored")
     commands.add_parser("revoke-key", help="revoke a key by its prefix").add_argument("prefix")
@@ -70,6 +82,7 @@ async def _run(args: argparse.Namespace) -> None:
                     requests_per_minute=args.requests_per_minute,
                     expires_in=timedelta(days=days) if days > 0 else None,
                     now=utc_now(),
+                    is_admin=args.admin,
                 )
                 expiry = issued.expires_at.isoformat() if issued.expires_at else "never"
                 out.write(f"{issued.key}\n")
@@ -79,6 +92,8 @@ async def _run(args: argparse.Namespace) -> None:
             case "list-keys":
                 for key in await admin.list_api_keys(engine):
                     state = "revoked" if key.revoked_at else "active"
+                    if key.is_admin:
+                        state += " admin"
                     expiry = key.expires_at.date().isoformat() if key.expires_at else "never"
                     out.write(
                         f"{key.prefix}  {key.tenant}  {key.name}  {state}  expires {expiry}\n"
@@ -86,12 +101,21 @@ async def _run(args: argparse.Namespace) -> None:
             case "setup-game":
                 settings = Settings()
                 created = await game_admin.ensure_game_tenant(engine, settings.game_tenant)
-                report = await game_admin.sync_puzzles(engine, load_definitions())
+                report = await game_admin.sync_puzzles(
+                    engine, load_definitions(), overwrite=args.overwrite
+                )
                 out.write(
                     f"game tenant {settings.game_tenant}: {'created' if created else 'ok'}; "
                     f"puzzles: {report.created} created, {report.updated} updated, "
-                    f"{report.new_judge_versions} new judge prompt versions\n"
+                    f"{report.skipped} kept; {report.new_prompt_versions} new prompt versions\n"
                 )
+            case "export-puzzles":
+                text = dump_definitions(await game_admin.export_definitions(engine))
+                if args.out:
+                    args.out.write_text(text, encoding="utf-8")
+                    sys.stderr.write(f"wrote {args.out}\n")
+                else:
+                    out.write(text)
             case "revoke-key":
                 await admin.revoke_api_key(engine, args.prefix, now=utc_now())
                 out.write(f"revoked {args.prefix}\n")

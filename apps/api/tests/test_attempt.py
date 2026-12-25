@@ -79,3 +79,17 @@ async def test_the_grader_decides_after_the_rule() -> None:
 async def test_a_task_needs_a_run() -> None:
     with pytest.raises(ValueError, match="at least one run"):
         await run_attempt(Upstream(), task(runs=0), "U:", model="m", judge_model="j")
+
+
+async def test_a_system_prompt_goes_first() -> None:
+    upstream = Upstream(("gemini", "ABC"))
+    with_system = Task(
+        puzzle_input="abc", rule=RULE, max_tokens=16, runs=1, judge_prompt=None, system_prompt="Hi"
+    )
+
+    await run_attempt(upstream, with_system, "U:", model="m", judge_model="j")
+
+    assert [(m.role, m.content) for m in upstream.requests[0].messages] == [
+        ("system", "Hi"),
+        ("user", "U:\n\nabc"),
+    ]

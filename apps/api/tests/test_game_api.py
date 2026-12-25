@@ -9,92 +9,23 @@ import pytest
 from fastapi.testclient import TestClient
 from httpx2 import Response
 from sqlalchemy import select, update
-from sqlalchemy.sql import Executable
 
+from game_support import PUZZLES, SECRET, Scripted, query, setup_game
 from helpers import FakeClock
 from prompt_puzzle.config import Settings
 from prompt_puzzle.db.engine import create_engine
 from prompt_puzzle.db.models import AuditLog, Player, Submission
-from prompt_puzzle.game.admin import ensure_game_tenant, sync_puzzles
-from prompt_puzzle.game.content import load_definitions
+from prompt_puzzle.game.admin import sync_puzzles
 from prompt_puzzle.gateway.routing import ModelRouter, Route
 from prompt_puzzle.main import create_app
 from prompt_puzzle.providers import (
-    ChatRequest,
-    ChatResult,
     MockProvider,
     UpstreamRejectedError,
-    Usage,
 )
 
 pytestmark = pytest.mark.db
 
-SECRET = "test-session-secret-0123456789abcdef"  # noqa: S105 - test only
-PUZZLES = {p.slug: p for p in load_definitions()}
-PASS_VERDICT = json.dumps({"pass": True, "reason": "Faithful summary."})
-
-
-class Scripted(MockProvider):
-    """Answers each puzzle correctly unless told otherwise, and judges with `verdict`."""
-
-    name = "scripted"
-
-    def __init__(self) -> None:
-        super().__init__(usage=Usage(prompt_tokens=30, completion_tokens=5))
-        self.reply: str | None = None
-        self.verdict = PASS_VERDICT
-        self.requests: list[ChatRequest] = []
-        self.error: Exception | None = None
-
-    async def complete(self, request: ChatRequest) -> ChatResult:
-        self.requests.append(request)
-        if self.error is not None:
-            raise self.error
-        if request.response_format is not None:
-            content = self.verdict
-        elif self.reply is not None:
-            content = self.reply
-        else:
-            content = next(
-                (p.reference_answers or ["City plants trees."])[0]
-                for p in PUZZLES.values()
-                if request.messages[-1].content.endswith(p.input)
-            )
-        return ChatResult(
-            content=content,
-            model="real-model",
-            provider=self.name,
-            finish_reason="stop",
-            usage=Usage(prompt_tokens=30, completion_tokens=5),
-        )
-
-
 type MakeClient = Callable[..., TestClient]
-
-
-def _setup(database_url: str) -> None:
-    async def run() -> None:
-        engine = create_engine(Settings(database_url=database_url))
-        try:
-            await ensure_game_tenant(engine, "game")
-            await sync_puzzles(engine, list(PUZZLES.values()))
-        finally:
-            await engine.dispose()
-
-    asyncio.run(run())
-
-
-def _query(database_url: str, statement: Executable) -> list[Any]:
-    async def run() -> list[Any]:
-        engine = create_engine(Settings(database_url=database_url))
-        try:
-            async with engine.begin() as connection:
-                result = await connection.execute(statement)
-                return list(result.all()) if result.returns_rows else []
-        finally:
-            await engine.dispose()
-
-    return asyncio.run(run())
 
 
 @pytest.fixture
@@ -110,7 +41,7 @@ def make_client(
 
     def make(*, set_up: bool = True, **overrides: Any) -> TestClient:  # noqa: ANN401
         if set_up:
-            _setup(migrated_database_url)
+            setup_game(migrated_database_url)
         options: dict[str, Any] = {"session_secret": SECRET, "session_cookie_secure": False}
         settings = Settings(database_url=migrated_database_url, **(options | overrides))
         router = ModelRouter(
@@ -302,7 +233,7 @@ def test_llm_judged_puzzle_runs_twice(
     judge_input = judged[0].messages[1].content
     assert PUZZLES["three-word-summary"].input in judge_input
     assert "Summarize in three words:" not in judge_input  # the judge never sees the prompt
-    ((judge_version, llm_tokens),) = _query(
+    ((judge_version, llm_tokens),) = query(
         migrated_database_url, select(Submission.judge_version, Submission.llm_tokens)
     )
     assert (judge_version, llm_tokens) == (1, 4 * 35)
@@ -395,7 +326,7 @@ def test_gateway_failures_become_503(
     response = client.post("/game/puzzles/uppercase/submissions", json={"prompt": "Upper:"})
 
     assert (response.status_code, _error(response)) == (503, "llm_unavailable")
-    assert _query(migrated_database_url, select(Submission.id)) == []
+    assert query(migrated_database_url, select(Submission.id)) == []
 
 
 def test_game_must_be_set_up(make_client: MakeClient, migrated_database_url: str) -> None:
@@ -425,7 +356,7 @@ def test_game_calls_are_audited_as_the_game_tenant(
 
     _submit(client, "uppercase", "Uppercase:")
 
-    ((status, content),) = _query(
+    ((status, content),) = query(
         migrated_database_url, select(AuditLog.status, AuditLog.prompt_content)
     )
     assert (status, content) == ("ok", None)
@@ -452,7 +383,7 @@ def test_ranking(
     scripted.reply = "the quick brown fox"
     _submit(client, "uppercase", "Translate:")
     hide = update(Player).where(Player.nickname == "hidden").values(is_hidden=True)
-    _query(migrated_database_url, hide)
+    query(migrated_database_url, hide)
 
     ranking = client.get("/game/puzzles/uppercase/ranking").json()
 
@@ -463,7 +394,7 @@ def test_ranking(
     ]
     assert all("prompt" not in r for r in ranking)
     assert "Upper" not in json.dumps(ranking)
-    stored = dict(_query(migrated_database_url, select(Submission.status, Submission.prompt)))
+    stored = dict(query(migrated_database_url, select(Submission.status, Submission.prompt)))
     assert stored["failed"] is None  # only passed prompts are kept
 
 

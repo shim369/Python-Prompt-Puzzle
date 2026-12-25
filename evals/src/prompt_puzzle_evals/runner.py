@@ -32,6 +32,7 @@ def task_for(puzzle: PuzzleDefinition) -> Task:
         max_tokens=puzzle.max_tokens,
         runs=puzzle.run_count,
         judge_prompt=puzzle.judge_prompt,
+        system_prompt=puzzle.system_prompt,
     )
 
 

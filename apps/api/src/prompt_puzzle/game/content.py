@@ -1,15 +1,27 @@
-"""Puzzle definitions, kept in puzzles.toml and synced to the database by the CLI."""
+"""Puzzle definitions.
+
+puzzles.toml seeds the database; after that the database is the source of truth, edited
+through the admin API. `prompt-puzzle export-puzzles` writes it back as TOML for review.
+"""
 
 import tomllib
 from importlib.resources import files
 from typing import Annotated, Literal, Self
 
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+import tomli_w
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_validator
 
 from prompt_puzzle.scoring.rules import Rule, WordCountRule
 
 Language = Literal["en", "ja"]
 LANGUAGES: tuple[Language, ...] = ("en", "ja")
+MAX_PROMPT_TEMPLATE_CHARS = 4_000
+
+# Surrounding whitespace is dropped, so the same text always makes the same version.
+PromptTemplate = Annotated[
+    str,
+    StringConstraints(strip_whitespace=True, min_length=1, max_length=MAX_PROMPT_TEMPLATE_CHARS),
+]
 
 
 class _Model(BaseModel):
@@ -33,8 +45,10 @@ class PuzzleDefinition(_Model):
     # Answers and near-answers. A prompt that contains one is disqualified. The first one
     # must pass `rule` (checked by the tests).
     reference_answers: Annotated[list[str], Field(max_length=10)] = []
+    # Sent as a system message before the player's prompt. Most puzzles have none.
+    system_prompt: PromptTemplate | None = None
     # The judge's system prompt. Only for puzzles that rules alone cannot decide.
-    judge_prompt: Annotated[str | None, Field(max_length=4_000)] = None
+    judge_prompt: PromptTemplate | None = None
     runs: Annotated[int | None, Field(ge=1, le=3)] = None
     texts: dict[Language, LocalizedText]
 
@@ -66,3 +80,23 @@ def load_definitions(text: str | None = None) -> list[PuzzleDefinition]:
     if len(set(slugs)) != len(slugs):
         raise ValueError("puzzle slugs must be unique")
     return puzzles
+
+
+_HEADER = """\
+# Puzzle definitions. Seed an empty database with: uv run --env-file .env prompt-puzzle setup-game
+#
+# The model receives the puzzle's system prompt (if any), then the player's prompt, a blank
+# line and `input`. Inputs must not contain personal data: on Gemini's free tier, Google may
+# read them.
+
+"""
+
+
+def dump_definitions(definitions: list[PuzzleDefinition]) -> str:
+    """TOML that load_definitions reads back to the same definitions."""
+    data = {
+        "puzzles": [
+            d.model_dump(mode="json", by_alias=True, exclude_none=True) for d in definitions
+        ]
+    }
+    return _HEADER + tomli_w.dumps(data, multiline_strings=True)

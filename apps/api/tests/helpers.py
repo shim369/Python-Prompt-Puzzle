@@ -35,6 +35,7 @@ def make_tenant_key(
     key_rpm: int = 30,
     tokens_per_day: int = 100_000,
     expires_in: timedelta | None = timedelta(days=30),
+    is_admin: bool = False,
 ) -> str:
     async def run() -> str:
         engine = create_engine(Settings(database_url=database_url))
@@ -50,6 +51,7 @@ def make_tenant_key(
                 requests_per_minute=key_rpm,
                 expires_in=expires_in,
                 now=clock(),
+                is_admin=is_admin,
             )
             return issued.key
         finally:

@@ -57,7 +57,7 @@ class EvalResults(_Model):
 
 def puzzle_version(puzzle: PuzzleDefinition) -> str:
     """Changes whenever anything that affects scoring changes: input, rule, grader, limits."""
-    material = {
+    material: dict[str, object] = {
         "input": puzzle.input,
         "rule": puzzle.rule.model_dump(mode="json", by_alias=True),
         "max_tokens": puzzle.max_tokens,
@@ -65,5 +65,8 @@ def puzzle_version(puzzle: PuzzleDefinition) -> str:
         "judge_prompt": puzzle.judge_prompt,
         "reference_answers": puzzle.reference_answers,
     }
+    # Added only when set, so that puzzles without one keep their earlier hashes.
+    if puzzle.system_prompt is not None:
+        material["system_prompt"] = puzzle.system_prompt
     encoded = json.dumps(material, sort_keys=True, ensure_ascii=False).encode()
     return hashlib.sha256(encoded).hexdigest()[:12]

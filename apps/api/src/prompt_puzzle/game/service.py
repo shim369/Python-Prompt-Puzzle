@@ -17,7 +17,7 @@ from sqlalchemy.ext.asyncio import AsyncEngine, async_sessionmaker
 
 from prompt_puzzle.clock import Clock
 from prompt_puzzle.db.models import Player, PromptVersion, Puzzle, Submission
-from prompt_puzzle.game.admin import GAME_KEY_NAME
+from prompt_puzzle.game.admin import GAME_KEY_NAME, PromptKind, latest_prompt
 from prompt_puzzle.game.content import Language
 from prompt_puzzle.gateway.errors import GatewayError
 from prompt_puzzle.gateway.keys import Principal, load_principal
@@ -206,14 +206,22 @@ class GameService:
                 **base,
             )
             await self._record(
-                player, puzzle, outcome, prompt, now, llm_tokens=0, judge_version=None
+                player,
+                puzzle,
+                outcome,
+                prompt,
+                now,
+                llm_tokens=0,
+                judge_version=None,
+                system_version=None,
             )
             return outcome
 
         await self._check_player_limits(player.id, now)
         principal = await self._game_principal()
         rule = _RULE.validate_python(puzzle.rule)
-        judge = await self._judge_prompt(puzzle.id) if puzzle.llm_judged else None
+        judge = await self._prompt(puzzle, "judge") if puzzle.llm_judged else None
+        system = await self._prompt(puzzle, "system")
         if puzzle.llm_judged and judge is None:
             logger.error("judge_prompt_missing", puzzle=slug)
             raise GameError(503, "game_not_ready", "The game is not set up yet.")
@@ -224,6 +232,7 @@ class GameService:
             max_tokens=puzzle.max_tokens,
             runs=puzzle.runs,
             judge_prompt=judge.body if judge else None,
+            system_prompt=(system.body or None) if system else None,
         )
 
         async def complete(request: ChatRequest) -> ChatResult:
@@ -259,6 +268,7 @@ class GameService:
             now,
             llm_tokens=llm_tokens,
             judge_version=judge.version if judge else None,
+            system_version=system.version if system else None,
         )
         logger.info(
             "submission",
@@ -280,14 +290,9 @@ class GameService:
             raise GameError(404, "puzzle_not_found", "No such puzzle.")
         return puzzle
 
-    async def _judge_prompt(self, puzzle_id: UUID) -> PromptVersion | None:
+    async def _prompt(self, puzzle: Puzzle, kind: PromptKind) -> PromptVersion | None:
         async with self._sessions() as session:
-            return await session.scalar(
-                select(PromptVersion)
-                .where(PromptVersion.puzzle_id == puzzle_id, PromptVersion.kind == "judge")
-                .order_by(PromptVersion.version.desc())
-                .limit(1)
-            )
+            return await latest_prompt(session, puzzle, kind)
 
     async def _call(self, principal: Principal, request: ChatRequest) -> ChatResult:
         try:
@@ -346,6 +351,7 @@ class GameService:
         *,
         llm_tokens: int,
         judge_version: int | None,
+        system_version: int | None,
     ) -> None:
         async with self._sessions.begin() as session:
             session.add(
@@ -362,6 +368,7 @@ class GameService:
                     prompt=prompt if outcome.passed else None,
                     model=outcome.model,
                     judge_version=judge_version,
+                    system_version=system_version,
                     llm_tokens=llm_tokens,
                 )
             )
