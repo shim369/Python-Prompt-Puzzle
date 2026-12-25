@@ -29,10 +29,10 @@ from prompt_puzzle.gateway.limits import (
     try_hit_all,
 )
 from prompt_puzzle.gateway.service import GatewayService
-from prompt_puzzle.providers import ChatMessage, ChatRequest, ChatResult
+from prompt_puzzle.providers import ChatRequest, ChatResult
+from prompt_puzzle.scoring.attempt import Task, run_attempt
 from prompt_puzzle.scoring.cheat import contains_answer
-from prompt_puzzle.scoring.judge import build_judge_request, parse_judge_reply
-from prompt_puzzle.scoring.rules import Rule, Verdict, check
+from prompt_puzzle.scoring.rules import Rule
 from prompt_puzzle.scoring.tokens import count_tokens
 
 logger = structlog.stdlib.get_logger(__name__)
@@ -40,7 +40,6 @@ logger = structlog.stdlib.get_logger(__name__)
 MAX_PROMPT_CHARS = 500
 MAX_OUTPUT_CHARS = 2_000
 RANKING_SIZE = 20
-DEMO_PROVIDER = "mock"
 
 _RULE = TypeAdapter[Rule](Rule)
 
@@ -86,11 +85,6 @@ class Outcome:
     @property
     def passed(self) -> bool:
         return self.status == "passed"
-
-
-def compose_prompt(prompt: str, puzzle_input: str) -> str:
-    """What the model sees: the player's prompt, a blank line, then the puzzle's input."""
-    return f"{prompt}\n\n{puzzle_input}" if puzzle_input else prompt
 
 
 class GameService:
@@ -224,48 +218,37 @@ class GameService:
             logger.error("judge_prompt_missing", puzzle=slug)
             raise GameError(503, "game_not_ready", "The game is not set up yet.")
 
-        llm_tokens = 0
-        verdict: Verdict | None = None
-        result: ChatResult | None = None
-        for _ in range(puzzle.runs):
-            result = await self._call(principal, self._generation_request(puzzle, prompt))
-            llm_tokens += result.usage.total_tokens
-            if result.provider == DEMO_PROVIDER:
-                break
-            verdict = check(rule, result.content)
-            if verdict.passed and judge is not None:
-                judged = await self._call(
-                    principal,
-                    build_judge_request(
-                        self._limits.judge_model, judge.body, puzzle.input_text, result.content
-                    ),
-                )
-                llm_tokens += judged.usage.total_tokens
-                if judged.provider == DEMO_PROVIDER:
-                    result = judged
-                    break
-                verdict = _judge_verdict(judged.content)
-            if not verdict.passed:
-                break  # every run must pass, so stop spending quota
+        task = Task(
+            puzzle_input=puzzle.input_text,
+            rule=rule,
+            max_tokens=puzzle.max_tokens,
+            runs=puzzle.runs,
+            judge_prompt=judge.body if judge else None,
+        )
 
-        assert result is not None  # noqa: S101 - runs is at least 1
-        if result.provider == DEMO_PROVIDER:
+        async def complete(request: ChatRequest) -> ChatResult:
+            return await self._call(principal, request)
+
+        scored = await run_attempt(
+            complete, task, prompt, model=self._limits.model, judge_model=self._limits.judge_model
+        )
+        llm_tokens = scored.llm_tokens
+        if scored.verdict is None:
             outcome = Outcome(
                 "demo",
                 "demo_mode",
                 "Demo mode: the model is resting, so this attempt is not scored.",
-                output=result.content,
-                model=result.model,
+                output=scored.result.content,
+                model=scored.result.model,
                 **base,
             )
         else:
-            assert verdict is not None  # noqa: S101
             outcome = Outcome(
-                "passed" if verdict.passed else "failed",
-                verdict.code,
-                verdict.reason,
-                output=result.content[:MAX_OUTPUT_CHARS],
-                model=result.model,
+                "passed" if scored.verdict.passed else "failed",
+                scored.verdict.code,
+                scored.verdict.reason,
+                output=scored.result.content[:MAX_OUTPUT_CHARS],
+                model=scored.result.model,
                 **base,
             )
         await self._record(
@@ -305,14 +288,6 @@ class GameService:
                 .order_by(PromptVersion.version.desc())
                 .limit(1)
             )
-
-    def _generation_request(self, puzzle: Puzzle, prompt: str) -> ChatRequest:
-        return ChatRequest(
-            model=self._limits.model,
-            messages=(ChatMessage(role="user", content=compose_prompt(prompt, puzzle.input_text)),),
-            temperature=0,
-            max_tokens=puzzle.max_tokens,
-        )
 
     async def _call(self, principal: Principal, request: ChatRequest) -> ChatResult:
         try:
@@ -400,12 +375,3 @@ def _summary(puzzle: Puzzle, lang: Language) -> dict[str, Any]:
         "scoring": puzzle.rule["type"],
         "llm_judged": puzzle.llm_judged,
     }
-
-
-def _judge_verdict(content: str) -> Verdict:
-    reply = parse_judge_reply(content)
-    if reply is None:
-        return Verdict(
-            False, "judge_error", "The grader gave an unreadable answer. Please try again."
-        )
-    return Verdict(reply.passed, "passed" if reply.passed else "judge_rejected", reply.reason)
