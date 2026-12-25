@@ -44,6 +44,7 @@ uv run uvicorn --factory prompt_puzzle.main:create_app --reload --no-access-log
 uv run --env-file .env prompt-puzzle --help   # テナントと API キーの管理
 uv run --env-file .env prompt-puzzle setup-game   # ゲームのテナントと puzzles.toml を DB に反映
 uv run --env-file .env pytest -m external     # 実際の Gemini を呼ぶテスト。CI では実行しない
+PP_EVAL_API_KEY=... uv run prompt-puzzle-eval run   # ゲートウェイ経由の評価。API を先に起動(evals/README.md)
 docker build -f apps/api/Dockerfile -t prompt-puzzle-api .
 ```
 
