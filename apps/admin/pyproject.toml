@@ -1,0 +1,66 @@
+[project]
+name = "prompt-puzzle-admin"
+version = "0.1.0"
+description = "Admin console (Prompt Lab) for Prompt Puzzle, built with Chainlit"
+requires-python = ">=3.13,<3.14"
+dependencies = [
+    # Pinned: 2.12.0 has unfixed vulnerabilities, so it runs only behind Entra ID (ADR 0002, 0015).
+    "chainlit==2.12.0",
+    "httpx>=0.29.0",
+    "tomli-w>=1.2.0",
+]
+
+[dependency-groups]
+dev = [
+    "mypy>=2.5.0",
+    "pip-audit>=2.10.1",
+    "pytest>=9.2.0",
+    "pytest-asyncio>=1.5.0",
+    "pytest-cov>=7.1.0",
+    "ruff>=0.17.8",
+]
+
+[build-system]
+requires = ["uv_build>=0.13,<0.15"]
+build-backend = "uv_build"
+
+[tool.uv.build-backend]
+module-name = "prompt_puzzle_admin"
+
+[tool.ruff]
+line-length = 100
+src = ["src", "tests"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "N", "UP", "ANN", "ASYNC", "B", "C4", "DTZ", "G", "LOG", "PT", "RET", "RUF", "S", "SIM", "T20"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["S101"]
+
+[tool.mypy]
+strict = true
+files = ["src", "tests", "app.py"]
+mypy_path = ["src", "tests"]
+explicit_package_bases = true
+
+[[tool.mypy.overrides]]
+# Chainlit ships type hints, but some of its functions and decorators are untyped.
+module = ["app"]
+disallow_untyped_decorators = false
+disallow_untyped_calls = false
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+addopts = ["--strict-markers", "--strict-config"]
+filterwarnings = ["error"]
+
+[tool.coverage.run]
+source = ["src/prompt_puzzle_admin"]
+branch = true
+
+[tool.coverage.report]
+fail_under = 80
+show_missing = true
+skip_covered = false
