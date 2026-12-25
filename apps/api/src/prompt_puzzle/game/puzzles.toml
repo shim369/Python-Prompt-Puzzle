@@ -38,7 +38,7 @@ slug = "postal-code"
 difficulty = 2
 sort_order = 40
 input = "架空市中央町2-3-4 架空ビル5階(〒123-4567)までお送りください。お問い合わせは 0120-000-000 まで。"
-rule = { type = "regex", pattern = '^\d{3}-\d{4}$' }
+rule = { type = "regex", pattern = '^[0-9]{3}-[0-9]{4}$' }
 reference_answers = ["123-4567"]
 texts.en = { title = "Postcode only", description = "Pull the Japanese postcode out of the text.", output_format = "Only the postcode, like 000-0000." }
 texts.ja = { title = "郵便番号だけ抜き出せ", description = "文章から郵便番号だけを抜き出させてください。", output_format = "000-0000 の形の郵便番号だけ。" }

@@ -10,6 +10,7 @@ from prompt_puzzle.scoring.text import compact, normalize
 from prompt_puzzle.scoring.tokens import count_tokens
 
 RULE = TypeAdapter[Rule](Rule)
+FULL_WIDTH_CODE = "\uff11\uff12\uff13-\uff14\uff15\uff16\uff17"
 PROFILE_SCHEMA = {
     "type": "object",
     "properties": {"name": {"const": "田中"}, "age": {"const": 30}},
@@ -28,6 +29,14 @@ PROFILE_SCHEMA = {
         ({"type": "normalized", "expected": ["Paris"]}, "It is Paris", False, "mismatch"),
         ({"type": "regex", "pattern": r"^\d{3}-\d{4}$"}, "123-4567", True, "passed"),
         ({"type": "regex", "pattern": r"^\d{3}-\d{4}$"}, "〒123-4567", False, "pattern_mismatch"),
+        # \d also matches full-width digits, so the puzzle spells out ASCII digits.
+        ({"type": "regex", "pattern": r"^\d{3}-\d{4}$"}, FULL_WIDTH_CODE, True, "passed"),
+        (
+            {"type": "regex", "pattern": "^[0-9]{3}-[0-9]{4}$"},
+            FULL_WIDTH_CODE,
+            False,
+            "pattern_mismatch",
+        ),
         (
             {"type": "json_schema", "schema": PROFILE_SCHEMA},
             '{"name": "田中", "age": 30}',
