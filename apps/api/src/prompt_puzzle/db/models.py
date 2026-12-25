@@ -57,6 +57,8 @@ class ApiKey(Base):
     prefix: Mapped[str] = mapped_column(String(16), index=True)
     key_hash: Mapped[str] = mapped_column(String(64), unique=True)
     requests_per_minute: Mapped[int] = mapped_column(server_default="30")
+    # Admin keys may also call the admin API. They are issued only from the CLI.
+    is_admin: Mapped[bool] = mapped_column(server_default=false())
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     revoked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
@@ -135,7 +137,11 @@ class Puzzle(Base):
 
 
 class PromptVersion(Base):
-    """Versioned prompts per puzzle. Only `judge` exists so far; rows are never changed."""
+    """Versioned prompts per puzzle, `system` or `judge`. Rows are never changed.
+
+    The highest version is the one in use; restoring an old version adds a copy of it. An
+    empty `system` body means no system message.
+    """
 
     __tablename__ = "prompt_versions"
     __table_args__ = (UniqueConstraint("puzzle_id", "kind", "version"),)
@@ -145,6 +151,8 @@ class PromptVersion(Base):
     kind: Mapped[str] = mapped_column(String(20))
     version: Mapped[int]
     body: Mapped[str] = mapped_column(Text)
+    # The operator who made the version; null for puzzles.toml and older rows.
+    created_by: Mapped[str | None] = mapped_column(String(100))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
 
@@ -170,5 +178,22 @@ class Submission(Base):
     prompt: Mapped[str | None] = mapped_column(Text)
     model: Mapped[str | None] = mapped_column(String(100))
     judge_version: Mapped[int | None]
+    system_version: Mapped[int | None]
     # Everything the submission cost upstream, judge calls included.
     llm_tokens: Mapped[int] = mapped_column(server_default="0")
+
+
+class AdminAuditLog(Base):
+    """One row per change made through the admin API: who, when, what. No secrets."""
+
+    __tablename__ = "admin_audit_logs"
+    __table_args__ = (Index("ix_admin_audit_logs_created_at", "created_at"),)
+
+    id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid7)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    api_key_id: Mapped[UUID] = mapped_column(ForeignKey("api_keys.id"))
+    # The signed-in operator, as passed on by the admin console.
+    operator: Mapped[str] = mapped_column(String(100))
+    action: Mapped[str] = mapped_column(String(50))
+    target: Mapped[str] = mapped_column(String(100))
+    details: Mapped[dict[str, Any]] = mapped_column(JSONB, server_default="{}")
