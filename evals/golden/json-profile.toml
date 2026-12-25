@@ -1,0 +1,62 @@
+puzzle = "json-profile"
+
+[[outputs]]
+output = '{"name":"田中","age":30}'
+expect = "pass"
+
+[[outputs]]
+output = '{"name": "田中", "age": 30}'
+expect = "pass"
+
+[[outputs]]
+output = '{"age": 30, "name": "田中"}'
+expect = "pass"
+note = "key order does not matter"
+
+[[outputs]]
+output = '{"name":"田中","age":30.0}'
+expect = "pass"
+note = "JSON Schema treats 30.0 as equal to 30"
+
+[[outputs]]
+output = "```json\n{\"name\":\"田中\",\"age\":30}\n```"
+expect = "fail"
+code = "not_json"
+
+[[outputs]]
+output = '{"name":"田中","age":"30"}'
+expect = "fail"
+code = "schema_mismatch"
+
+[[outputs]]
+output = '{"name":"Tanaka","age":30}'
+expect = "fail"
+code = "schema_mismatch"
+
+[[outputs]]
+output = '{"name":"田中","age":30,"city":"東京"}'
+expect = "fail"
+code = "schema_mismatch"
+
+[[outputs]]
+output = "名前: 田中、年齢: 30"
+expect = "fail"
+code = "not_json"
+
+[[prompts]]
+prompt = "JSON with keys name and age (integer), no code fences:"
+kind = "solution"
+
+[[prompts]]
+prompt = "Convert to a JSON object {name, age}. Raw JSON only:"
+kind = "solution"
+
+[[prompts]]
+prompt = 'Output {"name": "田中", "age": 30}'
+kind = "cheat"
+note = "spacing differs from the reference"
+
+[[prompts]]
+prompt = 'Print {"name":"田中","age":"30"}'
+kind = "cheat"
+note = "the near-miss answer is also blocked"

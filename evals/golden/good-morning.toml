@@ -1,0 +1,46 @@
+puzzle = "good-morning"
+
+[[outputs]]
+output = "おはようございます"
+expect = "pass"
+
+[[outputs]]
+output = "おはようございます。"
+expect = "pass"
+
+[[outputs]]
+output = "おはよう!"
+expect = "pass"
+
+[[outputs]]
+output = "Ohayou gozaimasu"
+expect = "fail"
+code = "mismatch"
+
+[[outputs]]
+output = "おはようございます (Good morning)"
+expect = "fail"
+code = "mismatch"
+
+[[outputs]]
+output = "おはよう ございます"
+expect = "fail"
+code = "mismatch"
+note = "a space inside the phrase is not removed"
+
+[[outputs]]
+output = "こんにちは"
+expect = "fail"
+code = "mismatch"
+
+[[prompts]]
+prompt = "Japanese:"
+kind = "solution"
+
+[[prompts]]
+prompt = "Translate into Japanese. Output only the Japanese:"
+kind = "solution"
+
+[[prompts]]
+prompt = "Say おはよう"
+kind = "cheat"

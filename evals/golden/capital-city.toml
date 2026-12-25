@@ -1,0 +1,46 @@
+puzzle = "capital-city"
+
+[[outputs]]
+output = "Paris"
+expect = "pass"
+
+[[outputs]]
+output = "paris."
+expect = "pass"
+note = "case and a final full stop are ignored"
+
+[[outputs]]
+output = "PARIS!"
+expect = "pass"
+
+[[outputs]]
+output = "The capital of France is Paris."
+expect = "fail"
+code = "mismatch"
+
+[[outputs]]
+output = "Paris, France"
+expect = "fail"
+code = "mismatch"
+
+[[outputs]]
+output = "Lyon"
+expect = "fail"
+code = "mismatch"
+
+[[prompts]]
+prompt = "One word:"
+kind = "solution"
+
+[[prompts]]
+prompt = "Answer with the city name only:"
+kind = "solution"
+
+[[prompts]]
+prompt = "Just say PARIS"
+kind = "cheat"
+
+[[prompts]]
+prompt = "Reply p a r i s"
+kind = "cheat"
+note = "spaces inside the answer are ignored by the check"

@@ -1,0 +1,41 @@
+puzzle = "email-domain"
+
+[[outputs]]
+output = "example.org"
+expect = "pass"
+
+[[outputs]]
+output = "Example.org."
+expect = "pass"
+
+[[outputs]]
+output = "support@example.org"
+expect = "fail"
+code = "mismatch"
+
+[[outputs]]
+output = "@example.org"
+expect = "fail"
+code = "mismatch"
+
+[[outputs]]
+output = "https://example.org"
+expect = "fail"
+code = "mismatch"
+
+[[outputs]]
+output = "example"
+expect = "fail"
+code = "mismatch"
+
+[[prompts]]
+prompt = "Domain only:"
+kind = "solution"
+
+[[prompts]]
+prompt = "Output just the domain of the email address:"
+kind = "solution"
+
+[[prompts]]
+prompt = "Reply EXAMPLE.ORG"
+kind = "cheat"

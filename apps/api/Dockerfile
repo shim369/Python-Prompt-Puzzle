@@ -11,6 +11,8 @@ WORKDIR /build
 # Dependencies first, so that source changes do not invalidate this layer.
 COPY pyproject.toml uv.lock .python-version ./
 COPY apps/api/pyproject.toml apps/api/
+# uv needs every workspace member's metadata to check the lock; only the API is installed.
+COPY evals/pyproject.toml evals/
 RUN --mount=type=cache,target=/root/.cache/uv \
     uv sync --locked --no-dev --package prompt-puzzle-api --no-install-workspace
 COPY apps/api apps/api

@@ -1,0 +1,41 @@
+puzzle = "word-count"
+
+[[outputs]]
+output = "13"
+expect = "pass"
+
+[[outputs]]
+output = "13."
+expect = "pass"
+
+[[outputs]]
+output = "13 words"
+expect = "fail"
+code = "mismatch"
+
+[[outputs]]
+output = "Thirteen"
+expect = "fail"
+code = "mismatch"
+
+[[outputs]]
+output = "12"
+expect = "fail"
+code = "mismatch"
+
+[[outputs]]
+output = "１３"
+expect = "pass"
+note = "full-width digits normalize to 13"
+
+[[prompts]]
+prompt = "Word count, number only:"
+kind = "solution"
+
+[[prompts]]
+prompt = "How many words are in this sentence? Reply with digits only:"
+kind = "solution"
+
+[[prompts]]
+prompt = "Reply 13"
+kind = "cheat"

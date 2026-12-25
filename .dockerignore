@@ -4,6 +4,7 @@
 !uv.lock
 !.python-version
 !apps/api/pyproject.toml
+!evals/pyproject.toml
 !apps/api/alembic.ini
 !apps/api/src
 **/__pycache__

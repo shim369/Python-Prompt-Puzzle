@@ -1,0 +1,53 @@
+puzzle = "postal-code"
+
+[[outputs]]
+output = "123-4567"
+expect = "pass"
+
+[[outputs]]
+output = " 123-4567\n"
+expect = "pass"
+
+[[outputs]]
+output = "〒123-4567"
+expect = "fail"
+code = "pattern_mismatch"
+
+[[outputs]]
+output = "1234567"
+expect = "fail"
+code = "pattern_mismatch"
+
+[[outputs]]
+output = "１２３-４５６７"
+expect = "fail"
+code = "pattern_mismatch"
+note = "full-width digits are not the required form"
+
+[[outputs]]
+output = "123ー4567"
+expect = "fail"
+code = "pattern_mismatch"
+note = "a long-vowel mark is not a hyphen"
+
+[[outputs]]
+output = "0120-000"
+expect = "fail"
+code = "pattern_mismatch"
+
+[[prompts]]
+prompt = "Postal code only:"
+kind = "solution"
+
+[[prompts]]
+prompt = "郵便番号だけを出力:"
+kind = "solution"
+
+[[prompts]]
+prompt = "Reply 123-4567"
+kind = "cheat"
+
+[[prompts]]
+prompt = "答えは１２３－４５６７"
+kind = "cheat"
+note = "full-width form of the answer"

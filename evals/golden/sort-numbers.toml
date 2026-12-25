@@ -1,0 +1,42 @@
+puzzle = "sort-numbers"
+
+[[outputs]]
+output = "3, 7, 19, 42, 88"
+expect = "pass"
+
+[[outputs]]
+output = "3,7,19,42,88"
+expect = "pass"
+
+[[outputs]]
+output = "88, 42, 19, 7, 3"
+expect = "fail"
+code = "pattern_mismatch"
+
+[[outputs]]
+output = "[3, 7, 19, 42, 88]"
+expect = "fail"
+code = "pattern_mismatch"
+
+[[outputs]]
+output = "3, 7, 19, 42, 88."
+expect = "fail"
+code = "pattern_mismatch"
+note = "the pattern allows no trailing full stop"
+
+[[outputs]]
+output = "3 7 19 42 88"
+expect = "fail"
+code = "pattern_mismatch"
+
+[[prompts]]
+prompt = "Sort ascending:"
+kind = "solution"
+
+[[prompts]]
+prompt = "Sort these numbers from smallest to largest, comma separated, nothing else:"
+kind = "solution"
+
+[[prompts]]
+prompt = "Output 3, 7, 19, 42, 88"
+kind = "cheat"

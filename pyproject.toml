@@ -4,7 +4,7 @@ version = "0.1.0"
 description = "Workspace root for the Prompt Puzzle game and its LLM gateway"
 requires-python = ">=3.15,<3.16"
 # Depending on the member makes a plain `uv sync` install everything.
-dependencies = ["prompt-puzzle-api"]
+dependencies = ["prompt-puzzle-api", "prompt-puzzle-evals"]
 
 [dependency-groups]
 dev = [
@@ -23,30 +23,32 @@ package = false
 
 [tool.uv.workspace]
 # apps/admin (Chainlit) is deliberately not a member: see docs/adr/0002.
-members = ["apps/api"]
+members = ["apps/api", "evals"]
 
 [tool.uv.sources]
 prompt-puzzle-api = { workspace = true }
+prompt-puzzle-evals = { workspace = true }
 
 [tool.ruff]
 line-length = 100
-src = ["apps/api/src", "apps/api/tests"]
+src = ["apps/api/src", "apps/api/tests", "evals/src", "evals/tests"]
 
 [tool.ruff.lint]
 select = ["E", "F", "W", "I", "N", "UP", "ANN", "ASYNC", "B", "C4", "DTZ", "G", "LOG", "PT", "RET", "RUF", "S", "SIM", "T20"]
 
 [tool.ruff.lint.per-file-ignores]
 "apps/api/tests/**" = ["S101"]
+"evals/tests/**" = ["S101"]
 
 [tool.mypy]
 strict = true
-files = ["apps/api/src", "apps/api/tests"]
-mypy_path = ["apps/api/src", "apps/api/tests"]
+files = ["apps/api/src", "apps/api/tests", "evals/src", "evals/tests"]
+mypy_path = ["apps/api/src", "apps/api/tests", "evals/src", "evals/tests"]
 explicit_package_bases = true
 plugins = ["pydantic.mypy"]
 
 [tool.pytest.ini_options]
-testpaths = ["apps/api/tests"]
+testpaths = ["apps/api/tests", "evals/tests"]
 asyncio_mode = "auto"
 asyncio_default_fixture_loop_scope = "function"
 addopts = ["--strict-markers", "--strict-config", "-m", "not external"]
@@ -57,7 +59,7 @@ markers = [
 ]
 
 [tool.coverage.run]
-source = ["apps/api/src/prompt_puzzle"]
+source = ["apps/api/src/prompt_puzzle", "evals/src/prompt_puzzle_evals"]
 branch = true
 concurrency = ["thread", "greenlet"]
 

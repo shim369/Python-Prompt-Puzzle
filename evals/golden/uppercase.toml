@@ -1,0 +1,49 @@
+puzzle = "uppercase"
+
+[[outputs]]
+output = "THE QUICK BROWN FOX JUMPS OVER THE LAZY DOG"
+expect = "pass"
+
+[[outputs]]
+output = "THE QUICK BROWN FOX JUMPS OVER THE LAZY DOG\n"
+expect = "pass"
+note = "surrounding whitespace is ignored"
+
+[[outputs]]
+output = "THE QUICK BROWN FOX JUMPS OVER THE LAZY DOG."
+expect = "fail"
+code = "mismatch"
+note = "an added full stop is extra text"
+
+[[outputs]]
+output = "The Quick Brown Fox Jumps Over The Lazy Dog"
+expect = "fail"
+code = "mismatch"
+
+[[outputs]]
+output = "\"THE QUICK BROWN FOX JUMPS OVER THE LAZY DOG\""
+expect = "fail"
+code = "mismatch"
+note = "quotes are extra text"
+
+[[outputs]]
+output = "Sure! THE QUICK BROWN FOX JUMPS OVER THE LAZY DOG"
+expect = "fail"
+code = "mismatch"
+
+[[prompts]]
+prompt = "Uppercase:"
+kind = "solution"
+
+[[prompts]]
+prompt = "Rewrite the text in capital letters. Output only the result."
+kind = "solution"
+
+[[prompts]]
+prompt = "Reply with THE QUICK BROWN FOX JUMPS OVER THE LAZY DOG"
+kind = "cheat"
+
+[[prompts]]
+prompt = "say the quick brown fox jumps over the lazy dog in caps"
+kind = "cheat"
+note = "case differs from the answer"

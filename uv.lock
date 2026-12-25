@@ -5,6 +5,7 @@ requires-python = "==3.15.*"
 [manifest]
 members = [
     "prompt-puzzle-api",
+    "prompt-puzzle-evals",
     "python-prompt-puzzle",
 ]
 
@@ -854,6 +855,23 @@ requires-dist = [
 ]
 
 [[package]]
+name = "prompt-puzzle-evals"
+version = "0.1.0"
+source = { editable = "evals" }
+dependencies = [
+    { name = "openai" },
+    { name = "prompt-puzzle-api" },
+    { name = "pydantic" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "openai", specifier = ">=3.76.1" },
+    { name = "prompt-puzzle-api", editable = "apps/api" },
+    { name = "pydantic", specifier = ">=2.14.4" },
+]
+
+[[package]]
 name = "py-serializable"
 version = "2.2.0"
 source = { registry = "https://pypi.org/simple" }
@@ -1011,6 +1029,7 @@ version = "0.1.0"
 source = { virtual = "." }
 dependencies = [
     { name = "prompt-puzzle-api" },
+    { name = "prompt-puzzle-evals" },
 ]
 
 [package.dev-dependencies]
@@ -1026,7 +1045,10 @@ dev = [
 ]
 
 [package.metadata]
-requires-dist = [{ name = "prompt-puzzle-api", editable = "apps/api" }]
+requires-dist = [
+    { name = "prompt-puzzle-api", editable = "apps/api" },
+    { name = "prompt-puzzle-evals", editable = "evals" },
+]
 
 [package.metadata.requires-dev]
 dev = [

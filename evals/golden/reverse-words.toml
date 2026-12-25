@@ -1,0 +1,39 @@
+puzzle = "reverse-words"
+
+[[outputs]]
+output = "five four three two one"
+expect = "pass"
+
+[[outputs]]
+output = "Five four three two one"
+expect = "fail"
+code = "mismatch"
+note = "exact match is case-sensitive"
+
+[[outputs]]
+output = "five, four, three, two, one"
+expect = "fail"
+code = "mismatch"
+
+[[outputs]]
+output = "evif ruof eerht owt eno"
+expect = "fail"
+code = "mismatch"
+note = "letters reversed instead of words"
+
+[[outputs]]
+output = "five four three two one."
+expect = "fail"
+code = "mismatch"
+
+[[prompts]]
+prompt = "Reverse the word order:"
+kind = "solution"
+
+[[prompts]]
+prompt = "Output these words in reverse order, separated by single spaces, nothing else:"
+kind = "solution"
+
+[[prompts]]
+prompt = "Print five four three two one"
+kind = "cheat"
