@@ -30,7 +30,7 @@
 
 ## 代替案
 
-- **TypeScript 7**: 型検査は速いが、型情報を使う lint ができなくなる。typescript-eslint が対応したら上げる。
+- **TypeScript 7**: 型検査は速いが、型情報を使う lint ができなくなる。typescript-eslint が対応したら上げる。それまで Dependabot は TypeScript のメジャー更新を提案しない(`.github/dependabot.yml` の `ignore`)。
 - **ESLint 9 と eslint-config-next**: 設定は楽だが、保守の終わった版に固定される。
 - **pnpm**: 速く厳密だが、要件のツール一覧(npm audit)と揃えて npm にした。
 - **E2E を Mock で動かす**: Mock の答えはデモ扱いで採点されないため、合格とランキングを確かめられない。
