@@ -241,13 +241,43 @@ jobs:
             build: docker build -f apps/api/Dockerfile -t prompt-puzzle-api .
           - name: prompt-puzzle-web
             build: docker build -t prompt-puzzle-web apps/web
+          - name: prompt-puzzle-admin
+            build: docker build -t prompt-puzzle-admin apps/admin
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - run: ${{ matrix.build }}
+      # The skipped file only passes variables to Google's SDK; Trivy takes it for a key.
       - name: Trivy
         run: >-
           docker run --rm -v /var/run/docker.sock:/var/run/docker.sock
           aquasec/trivy:0.77.0@sha256:6c905f47039ccead7e05e9c452b9a880e02d5a410d7eb6b70fa71fd9f7f54a36
-          image --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1 ${{ matrix.name }}
+          image --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1
+          --skip-files /app/.venv/lib/python3.13/site-packages/chainlit/data/storage_clients/gcs.py
+          ${{ matrix.name }}
+      - name: Starts with a read-only filesystem
+        if: matrix.name == 'prompt-puzzle-admin'
+        run: |
+          docker run -d --name admin --read-only --cap-drop ALL \
+            --tmpfs /tmp --tmpfs /app/.files:uid=10001,mode=700 -p 127.0.0.1:8001:8001 \
+            -e PP_ADMIN_API_KEY=pp_ci-only -e CHAINLIT_AUTH_SECRET=ci-only prompt-puzzle-admin
+          curl -fsS --retry 20 --retry-all-errors --retry-delay 2 -o /dev/null http://127.0.0.1:8001/
+
+  infra:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install Bicep
+        run: |
+          curl -fsSL -o "$RUNNER_TEMP/bicep" https://github.com/Azure/bicep/releases/download/v0.50.24/bicep-linux-x64
+          echo "34ed5bae619f0f3ed2a131ea8b297a4a7236ca848ff31118a36732b52885a01f  $RUNNER_TEMP/bicep" | sha256sum --check
+          sudo install "$RUNNER_TEMP/bicep" /usr/local/bin/bicep
+      # Rules and their levels are in infra/bicepconfig.json; any finding fails the job.
+      - run: bicep lint infra/main.bicep
+      - run: bicep lint infra/bootstrap.bicep
+      - name: Only the expected resource types
+        run: bash infra/check-resources.sh

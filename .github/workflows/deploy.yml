@@ -1,0 +1,125 @@
+name: Deploy
+
+# Started by hand. Setup and the list of secrets: docs/ops/deploy.md
+on:
+  workflow_dispatch:
+
+permissions: {}
+
+# Never two at once, and never cancel one halfway.
+concurrency:
+  group: deploy
+  cancel-in-progress: false
+
+env:
+  IMAGE_TAG: ${{ github.sha }}
+
+jobs:
+  images:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      actions: read
+      contents: read
+      packages: write
+    strategy:
+      matrix:
+        include:
+          - name: prompt-puzzle-api
+            build: -f apps/api/Dockerfile .
+          - name: prompt-puzzle-web
+            build: apps/web
+          - name: prompt-puzzle-admin
+            build: apps/admin
+    steps:
+      - name: Require a successful CI run for this commit
+        run: |
+          count=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?head_sha=$GITHUB_SHA&status=success" --jq .total_count)
+          if [ "$count" -eq 0 ]; then
+            echo "::error::CI has not succeeded for $GITHUB_SHA"
+            exit 1
+          fi
+        env:
+          GH_TOKEN: ${{ github.token }}
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Build and push
+        run: |
+          image="ghcr.io/${GITHUB_REPOSITORY,,}/$NAME:$IMAGE_TAG"
+          # BUILD is a fixed string from the matrix above and needs word splitting.
+          # shellcheck disable=SC2086
+          docker build --label "org.opencontainers.image.source=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" -t "$image" $BUILD
+          echo "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          docker push "$image"
+        env:
+          NAME: ${{ matrix.name }}
+          BUILD: ${{ matrix.build }}
+          GH_TOKEN: ${{ github.token }}
+
+  deploy:
+    needs: images
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      id-token: write # signs in to Azure without a stored password
+      packages: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install Bicep
+        run: |
+          curl -fsSL -o "$RUNNER_TEMP/bicep" https://github.com/Azure/bicep/releases/download/v0.50.24/bicep-linux-x64
+          echo "34ed5bae619f0f3ed2a131ea8b297a4a7236ca848ff31118a36732b52885a01f  $RUNNER_TEMP/bicep" | sha256sum --check
+          sudo install "$RUNNER_TEMP/bicep" /usr/local/bin/bicep
+      # Before the new version starts. Migrations must therefore also suit the running one.
+      - name: Migrate the database and add missing puzzles
+        run: |
+          image="ghcr.io/${GITHUB_REPOSITORY,,}/prompt-puzzle-api:$IMAGE_TAG"
+          echo "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          docker run --rm --env PP_DATABASE_URL --env PP_DATABASE_TIMEOUT_SECONDS=30 "$image" \
+            sh -c "alembic upgrade head && prompt-puzzle setup-game"
+        env:
+          PP_DATABASE_URL: ${{ secrets.PP_DATABASE_URL }}
+          GH_TOKEN: ${{ github.token }}
+      - uses: Azure/login@dd104cccd42cbd608de2c6d3d0c5822097a29b4e # v3.1.1
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+      - name: Deploy
+        id: deploy
+        run: |
+          export IMAGE_REPOSITORY="ghcr.io/${GITHUB_REPOSITORY,,}"
+          az config set bicep.use_binary_from_path=true --only-show-errors
+          az deployment group create \
+            --resource-group "$AZURE_RESOURCE_GROUP" \
+            --name "deploy-$DEPLOYMENT_ID" \
+            --parameters infra/main.bicepparam \
+            --query properties.outputs --output json > "$RUNNER_TEMP/outputs.json"
+          jq -r '"web=\(.webUrl.value)", "admin=\(.adminUrl.value)", "admin_deployed=\(.adminDeployed.value)"' \
+            "$RUNNER_TEMP/outputs.json" >> "$GITHUB_OUTPUT"
+        env:
+          AZURE_RESOURCE_GROUP: ${{ vars.AZURE_RESOURCE_GROUP }}
+          DEPLOYMENT_ID: ${{ github.run_id }}-${{ github.run_attempt }}
+          GHCR_PULL_USERNAME: ${{ github.repository_owner }}
+          GHCR_PULL_TOKEN: ${{ secrets.GHCR_PULL_TOKEN }}
+          PP_DATABASE_URL: ${{ secrets.PP_DATABASE_URL }}
+          PP_SESSION_SECRET: ${{ secrets.PP_SESSION_SECRET }}
+          PP_GEMINI_API_KEY: ${{ secrets.PP_GEMINI_API_KEY }}
+          ADMIN_ENTRA_CLIENT_ID: ${{ vars.ADMIN_ENTRA_CLIENT_ID }}
+          ADMIN_USER_OBJECT_ID: ${{ vars.ADMIN_USER_OBJECT_ID }}
+          PP_ADMIN_API_KEY: ${{ secrets.PP_ADMIN_API_KEY }}
+          CHAINLIT_AUTH_SECRET: ${{ secrets.CHAINLIT_AUTH_SECRET }}
+      - name: Check the result from the internet
+        run: bash infra/smoke-test.sh "$WEB_URL" "$ADMIN_URL" "$ADMIN_DEPLOYED"
+        env:
+          WEB_URL: ${{ steps.deploy.outputs.web }}
+          ADMIN_URL: ${{ steps.deploy.outputs.admin }}
+          ADMIN_DEPLOYED: ${{ steps.deploy.outputs.admin_deployed }}
+      - run: echo "Game - $WEB_URL" >> "$GITHUB_STEP_SUMMARY"
+        env:
+          WEB_URL: ${{ steps.deploy.outputs.web }}
