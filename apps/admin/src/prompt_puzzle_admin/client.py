@@ -95,6 +95,12 @@ class AdminClient:
 
     # Tenants, keys, usage, audit
 
+    async def players(self, search: str) -> Json:
+        return await self._call("GET", "/admin/players", params={"search": search})
+
+    async def set_player_hidden(self, player_id: str, hidden: bool) -> None:
+        await self._call("PATCH", f"/admin/players/{_segment(player_id)}", json={"hidden": hidden})
+
     async def tenants(self) -> Json:
         return await self._call("GET", "/admin/tenants")
 

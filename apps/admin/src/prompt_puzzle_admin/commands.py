@@ -60,6 +60,9 @@ COMMANDS = (
     ),
     Command("models", "/models", "List the gateway's model names", "cpu"),
     Command("usage", "/usage [days]", "Tokens, errors and free-tier use", "gauge"),
+    Command("players", "/players [nickname]", "Find players in the rankings", "users"),
+    Command("hide", "/hide <player-id>", "Keep a player out of the rankings", "user-x"),
+    Command("unhide", "/unhide <player-id>", "Show a hidden player again", "user-check"),
     Command("tenants", "/tenants", "List tenants", "building-2"),
     Command("tenant-new", "/tenant-new <name> [rpm] [tokens/day]", "Add a tenant", "building"),
     Command("tenant-enable", "/tenant-enable <name>", "Accept the tenant's keys again", "power"),
@@ -384,6 +387,34 @@ class Console:
                 )
             )
         return Reply("\n\n".join(parts))
+
+    async def _players(self, *words: str) -> Reply:
+        players = await self.client.players(" ".join(words))
+        if not players:
+            return Reply("No players found.")
+        return Reply(
+            render.table(
+                ["Player ID", "Nickname", "State", "Passed", "Last success"],
+                [
+                    (
+                        p["id"],
+                        p["nickname"],
+                        "hidden" if p["hidden"] else "shown",
+                        p["passed"],
+                        p["last_passed_at"][:19].replace("T", " "),
+                    )
+                    for p in players
+                ],
+            )
+        )
+
+    async def _hide(self, player_id: str) -> Reply:
+        await self.client.set_player_hidden(player_id, True)
+        return Reply(f"Hidden from all rankings. Undo with `/unhide {render.text(player_id)}`.")
+
+    async def _unhide(self, player_id: str) -> Reply:
+        await self.client.set_player_hidden(player_id, False)
+        return Reply("The player's records are in the rankings again.")
 
     async def _tenants(self) -> Reply:
         return Reply(

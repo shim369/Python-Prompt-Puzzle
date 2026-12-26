@@ -1,3 +1,4 @@
+import json
 from typing import Any
 
 import httpx
@@ -385,3 +386,27 @@ async def test_tenants_keys_and_audit(api: FakeApi, console: Console) -> None:
 def test_commands_have_unique_names() -> None:
     assert len(BY_NAME) == len(COMMANDS)
     assert DEFINITION["slug"] == "uppercase"
+
+
+async def test_players_are_listed_escaped_and_can_be_hidden(api: FakeApi, console: Console) -> None:
+    player = {
+        "id": "0198-id",
+        "nickname": "bad <b>name",
+        "hidden": False,
+        "passed": 2,
+        "last_passed_at": "2026-12-27T01:02:03+00:00",
+    }
+    api.on("GET", "/admin/players", [player])
+    api.on("PATCH", "/admin/players/0198-id", httpx.Response(204))
+
+    listed = (await console.run("players", ["bad", "name"])).text
+    assert api.requests[0].url.params["search"] == "bad name"
+    assert r"| 0198-id | bad \<b\>name | shown | 2 | 2026-12-27 01:02:03 |" in listed
+
+    assert "/unhide 0198-id" in (await console.run("hide", ["0198-id"])).text
+    assert json.loads(api.requests[1].content) == {"hidden": True}
+    assert "again" in (await console.run("unhide", ["0198-id"])).text
+    assert json.loads(api.requests[2].content) == {"hidden": False}
+
+    api.on("GET", "/admin/players", [])
+    assert (await console.run("players", [])).text == "No players found."

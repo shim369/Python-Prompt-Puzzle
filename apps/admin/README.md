@@ -32,11 +32,13 @@ http://localhost:8001 を開くと、`PP_ADMIN_LOCAL_OPERATOR` の名前でサ�
 | お題 | `/puzzles`、`/show <slug>`、`/new`、`/edit <slug>`、`/publish`、`/unpublish`、`/delete` |
 | プロンプトの版 | `/prompts <slug> <system\|judge>`、`/diff`、`/prompt`、`/restore` |
 | Prompt Lab | `/draft <slug> <system\|judge>`、`/lab <slug> models=default,mock system=current,draft judge=1` |
+| 記録の非表示 | `/players [ニックネーム]`、`/hide <player-id>`、`/unhide <player-id>` |
 | テナントとキー | `/tenants`、`/tenant-new`、`/tenant-enable`、`/tenant-disable`、`/keys`、`/key-new`、`/revoke` |
 | 使用量と監査 | `/usage [日数]`、`/audit` |
 
 - お題は TOML で編集します。`/edit` が表示した内容を直して送り返します。
 - 変わったプロンプトは新しい版になり、次の挑戦から使われます。
+- 不適切なニックネームは `/players` で探し、`/hide` でそのプレイヤーの記録をすべてのランキングから外します。`/unhide` で戻せます。
 - 削除、テナントの停止、キーの失効は、実行前に確認します。
 - Prompt Lab はゲームと同じ採点をゲートウェイ経由で行い、結果を挑戦として記録しません。コンソールのテナントの制限と、Gemini の無料枠を使います。
 
