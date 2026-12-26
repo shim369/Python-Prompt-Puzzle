@@ -22,6 +22,8 @@
 - ログの値は必ずキーワード引数で渡す。文章に埋め込むと伏せ字が効かない(docs/adr/0005)
 - 外部 LLM を呼ぶプロバイダーは必ず `QuotaGuardedProvider` で包む(docs/adr/0003)
 - LLM の呼び出しは、ゲームからも必ず `GatewayService` を通す。制限と監査ログがここで掛かる(docs/adr/0006)
+- トレースに送る項目は `ALLOWED_ATTRIBUTES` に足したものだけ(docs/adr/0017)
+- 管理コンソールは、認証を設定する前に外部へ公開しない。Azure で `PP_ADMIN_LOCAL_OPERATOR` を設定しない(docs/adr/0016)
 - DB の接続先は `PP_DATABASE_URL` だけで切り替える。外部ホストでは TLS 必須(docs/adr/0004)
 - 外部 API を呼ぶテストには `external` マーカーを付ける。CI では実行しない
 - 全関数に型ヒントを付け、mypy strict を通す
@@ -47,6 +49,7 @@ uv run --env-file .env prompt-puzzle export-puzzles   # DB のお題を TOML で
 uv run --env-file .env pytest -m external     # 実際の Gemini を呼ぶテスト。CI では実行しない
 PP_EVAL_API_KEY=... uv run prompt-puzzle-eval run   # ゲートウェイ経由の評価。API を先に起動(evals/README.md)
 docker build -f apps/api/Dockerfile -t prompt-puzzle-api .
+bicep lint infra/main.bicep && bash infra/check-resources.sh   # Azure には接続しない。デプロイは docs/ops/deploy.md
 ```
 
 管理コンソールは apps/admin で実行する(Python 3.13 の独立プロジェクト)。
@@ -55,6 +58,7 @@ docker build -f apps/api/Dockerfile -t prompt-puzzle-api .
 uv sync
 uv run ruff check . && uv run ruff format --check . && uv run mypy && uv run pytest --cov
 uv run --env-file .env chainlit run app.py --host 127.0.0.1 --port 8001 --headless   # 先に API を起動
+docker build -t prompt-puzzle-admin .
 ```
 
 ゲーム画面は apps/web で実行する(Node.js 26)。
