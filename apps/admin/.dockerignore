@@ -1,0 +1,10 @@
+# Allowlist: only what the image needs enters the build context (never .env).
+*
+!pyproject.toml
+!uv.lock
+!.python-version
+!app.py
+!chainlit.md
+!.chainlit
+!src
+**/__pycache__
