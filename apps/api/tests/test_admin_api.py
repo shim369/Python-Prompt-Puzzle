@@ -485,3 +485,57 @@ def test_usage_by_tenant_and_model(
     }
     assert _error(admin.get("/admin/usage", params={"days": 31}), 400) == "invalid_request"
     assert _ok(admin.get("/admin/models")) == ["default", "demo"]
+
+
+# Players
+
+
+def test_hiding_a_player_removes_every_ranking_entry(app_client: TestClient, admin: Admin) -> None:
+    slugs = ("uppercase", "reverse-words")
+    _play(app_client, slugs[0], "Do it:")
+    # The same player passes a second puzzle.
+    _ok(app_client.post(f"/game/puzzles/{slugs[1]}/submissions", json={"prompt": "Do it:"}))
+    (player,) = _ok(admin.get("/admin/players"))
+    assert (player["nickname"], player["hidden"], player["passed"]) == ("alice", False, 2)
+    path = f"/admin/players/{player['id']}"
+
+    def ranked() -> list[int]:
+        return [len(_ok(app_client.get(f"/game/puzzles/{slug}/ranking"))) for slug in slugs]
+
+    assert ranked() == [1, 1]
+    _ok(admin.patch(path, {"hidden": True}), 204)
+    assert ranked() == [0, 0]
+    # Still listed, so that it can be undone.
+    assert _ok(admin.get("/admin/players"))[0]["hidden"] is True
+    _ok(admin.patch(path, {"hidden": False}), 204)
+    assert ranked() == [1, 1]
+
+    entries = _ok(admin.get("/admin/audit"))
+    assert {e["action"] for e in entries} == {"player.hide", "player.unhide"}
+    assert all(e["target"] == player["id"] for e in entries)
+    assert "alice" not in json.dumps(entries)
+
+
+def test_player_search(app_client: TestClient, admin: Admin, scripted: Scripted) -> None:
+    _play(app_client, "uppercase", "Do it:")
+
+    assert len(_ok(admin.get("/admin/players", params={"search": "LIC"}))) == 1
+    # Wildcards are plain characters.
+    assert _ok(admin.get("/admin/players", params={"search": "%"})) == []
+    assert _ok(admin.get("/admin/players", params={"search": "bob"})) == []
+    assert admin.get("/admin/players", params={"search": "x" * 21}).status_code == 400
+
+    # Players without a success are in no ranking.
+    scripted.reply = "wrong"
+    _play(app_client, "uppercase", "Do it:")
+    assert len(_ok(admin.get("/admin/players"))) == 1
+
+
+def test_player_changes_need_an_admin_key_and_a_known_player(
+    app_client: TestClient, admin: Admin
+) -> None:
+    path = "/admin/players/00000000-0000-0000-0000-000000000000"
+    assert app_client.patch(path, json={"hidden": True}).status_code == 401
+    assert app_client.get("/admin/players").status_code == 401
+    assert _error(admin.patch(path, {"hidden": True}), 404) == "not_found"
+    assert admin.patch("/admin/players/alice", {"hidden": True}).status_code == 400

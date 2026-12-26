@@ -23,6 +23,7 @@ from prompt_puzzle.admin.schemas import (
     LabResult,
     NewKey,
     NewTenant,
+    PlayerOut,
     PromptVersionOut,
     PuzzleDetail,
     PuzzleSummary,
@@ -36,6 +37,7 @@ from prompt_puzzle.db.models import (
     AdminAuditLog,
     ApiKey,
     AuditLog,
+    Player,
     PromptVersion,
     Puzzle,
     RateCounter,
@@ -313,6 +315,47 @@ class AdminService:
         return self._gateway.models()
 
     # Tenants and keys
+
+    async def list_players(self, search: str, limit: int) -> list[PlayerOut]:
+        passed = (
+            select(
+                Submission.player_id,
+                func.count().label("count"),
+                func.max(Submission.created_at).label("last_at"),
+            )
+            .where(Submission.status == "passed")
+            .group_by(Submission.player_id)
+            .subquery()
+        )
+        statement = (
+            select(Player, passed.c.count, passed.c.last_at)
+            .join(passed, passed.c.player_id == Player.id)
+            .where(Player.nickname.icontains(search, autoescape=True))
+            .order_by(passed.c.last_at.desc(), Player.id)
+            .limit(limit)
+        )
+        async with self._sessions() as session:
+            rows = (await session.execute(statement)).all()
+        return [
+            PlayerOut(
+                id=player.id,
+                nickname=player.nickname,
+                hidden=player.is_hidden,
+                passed=count,
+                last_passed_at=last_at,
+            )
+            for player, count, last_at in rows
+        ]
+
+    async def set_player_hidden(self, admin: AdminPrincipal, player_id: UUID, hidden: bool) -> None:
+        async with self._sessions.begin() as session:
+            player = await session.get(Player, player_id)
+            if player is None:
+                raise not_found("player")
+            player.is_hidden = hidden
+            # The ID only: nicknames are not copied into the log.
+            action = "player.hide" if hidden else "player.unhide"
+            self._audit(session, admin, action, str(player_id))
 
     async def list_tenants(self) -> list[TenantOut]:
         now = self._clock()

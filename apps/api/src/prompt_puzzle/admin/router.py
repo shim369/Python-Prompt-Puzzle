@@ -4,6 +4,7 @@ Like the game API, it is never exposed to the internet: only the admin console c
 """
 
 from typing import Annotated
+from uuid import UUID
 
 from fastapi import APIRouter, Depends, Query, Request, Response, status
 
@@ -17,6 +18,8 @@ from prompt_puzzle.admin.schemas import (
     NewKey,
     NewPromptVersion,
     NewTenant,
+    PlayerChange,
+    PlayerOut,
     PromptVersionOut,
     PublishChange,
     PuzzleDetail,
@@ -112,6 +115,26 @@ async def lab(body: LabRequest, admin: AdminDep, service: ServiceDep) -> LabResu
 @router.get("/models")
 async def list_models(_admin: AdminDep, service: ServiceDep) -> list[str]:
     return service.models()
+
+
+@router.get("/players")
+async def list_players(
+    _admin: AdminDep,
+    service: ServiceDep,
+    search: Annotated[str, Query(max_length=20)] = "",
+    limit: Annotated[int, Query(ge=1, le=200)] = 50,
+) -> list[PlayerOut]:
+    """Players who can appear in rankings, latest success first."""
+    return await service.list_players(search, limit)
+
+
+@router.patch("/players/{player_id}", status_code=status.HTTP_204_NO_CONTENT)
+async def set_player_hidden(
+    player_id: UUID, body: PlayerChange, admin: AdminDep, service: ServiceDep
+) -> Response:
+    """Keep a player's records out of every ranking, or show them again."""
+    await service.set_player_hidden(admin, player_id, body.hidden)
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
 @router.get("/tenants")

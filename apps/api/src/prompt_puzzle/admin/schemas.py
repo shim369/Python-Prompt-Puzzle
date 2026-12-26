@@ -2,6 +2,7 @@
 
 from datetime import datetime
 from typing import Annotated, Literal, Self
+from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_validator
 
@@ -96,6 +97,18 @@ class LabResult(BaseModel):
     # None when a draft was tried, or when the puzzle has no such prompt.
     system_version: int | None
     judge_version: int | None
+
+
+class PlayerOut(BaseModel):
+    id: UUID
+    nickname: str
+    hidden: bool
+    passed: int
+    last_passed_at: datetime
+
+
+class PlayerChange(_In):
+    hidden: bool
 
 
 class TenantOut(BaseModel):
