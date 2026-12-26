@@ -6,8 +6,11 @@ import time
 from uuid import uuid4
 
 import structlog
+from opentelemetry.trace import get_current_span
 from starlette.datastructures import Headers, MutableHeaders
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
+
+from prompt_puzzle.telemetry import REQUEST_ID_ATTRIBUTE
 
 logger = structlog.stdlib.get_logger(__name__)
 
@@ -29,6 +32,8 @@ class RequestContextMiddleware:
         # Client-supplied IDs end up in logs, so accept only a short, safe format.
         supplied = Headers(scope=scope).get(REQUEST_ID_HEADER, "")
         request_id = supplied if _VALID_REQUEST_ID.fullmatch(supplied) else uuid4().hex
+        # Ties the trace, if there is one, to the logs of the same request.
+        get_current_span().set_attribute(REQUEST_ID_ATTRIBUTE, request_id)
         status = 500
         started = time.perf_counter()
 

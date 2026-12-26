@@ -34,6 +34,10 @@ class Settings(BaseSettings):
     log_level: LogLevel = LogLevel.INFO
     log_prompt_content: bool = False
 
+    # Request traces go to Application Insights only when this is set.
+    applicationinsights_connection_string: SecretStr | None = None
+    trace_sample_ratio: float = Field(default=0.5, ge=0, le=1)
+
     database_url: SecretStr
     database_timeout_seconds: float = Field(default=3.0, gt=0, le=30)
     max_request_bytes: int = Field(default=262_144, ge=1_024, le=10_485_760)
@@ -67,7 +71,13 @@ class Settings(BaseSettings):
     player_requests_per_minute: int = Field(default=10, ge=1)
     player_tokens_per_day: int = Field(default=20_000, ge=1)
 
-    @field_validator("gemini_api_key", "ollama_base_url", "session_secret", mode="before")
+    @field_validator(
+        "applicationinsights_connection_string",
+        "gemini_api_key",
+        "ollama_base_url",
+        "session_secret",
+        mode="before",
+    )
     @classmethod
     def _blank_means_unset(cls, value: object) -> object:
         # `PP_GEMINI_API_KEY=` in a copied .env.example must not enable Gemini with no key.

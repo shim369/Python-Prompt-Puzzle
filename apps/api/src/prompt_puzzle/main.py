@@ -1,9 +1,11 @@
 """Application factory."""
 
+import asyncio
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
+from opentelemetry.sdk.trace.export import SpanExporter
 
 from prompt_puzzle import health
 from prompt_puzzle.admin.router import router as admin_router
@@ -21,6 +23,7 @@ from prompt_puzzle.gateway.service import GatewayService
 from prompt_puzzle.logging import configure_logging
 from prompt_puzzle.middleware import BodySizeLimitMiddleware, RequestContextMiddleware
 from prompt_puzzle.scoring.tokens import load_tokenizer
+from prompt_puzzle.telemetry import install_telemetry
 
 
 def create_app(
@@ -28,10 +31,11 @@ def create_app(
     *,
     clock: Clock = utc_now,
     model_router: ModelRouter | None = None,
+    span_exporter: SpanExporter | None = None,
 ) -> FastAPI:
     """Build the app. Run with `uvicorn --factory prompt_puzzle.main:create_app`.
 
-    `clock` and `model_router` exist for tests.
+    `clock`, `model_router` and `span_exporter` exist for tests.
     """
     settings = settings or Settings()
     configure_logging(settings)
@@ -44,6 +48,9 @@ def create_app(
         yield
         await model_router.aclose()
         await engine.dispose()
+        if tracing is not None:
+            # Sends what is still buffered, which blocks.
+            await asyncio.to_thread(tracing.shutdown)
 
     app = FastAPI(title="Prompt Puzzle API", lifespan=lifespan)
     app.state.settings = settings
@@ -83,4 +90,5 @@ def create_app(
     app.include_router(gateway_router)
     app.include_router(game_router)
     app.include_router(admin_router)
+    tracing = install_telemetry(app, settings, span_exporter)
     return app
