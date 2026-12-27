@@ -24,6 +24,14 @@ def test_parse() -> None:
     assert parse("hello") is None
 
 
+def test_parse_with_a_command_picked_from_the_menu() -> None:
+    assert parse("", selected="puzzles") == ("puzzles", [])
+    assert parse("uppercase", selected="show") == ("show", ["uppercase"])
+    # Typing the command again after picking it must not make it an argument.
+    assert parse("/puzzles", selected="puzzles") == ("puzzles", [])
+    assert parse(" /show uppercase", selected="show") == ("show", ["uppercase"])
+
+
 def test_every_command_has_a_handler_and_destructive_ones_are_marked() -> None:
     for command in COMMANDS:
         assert hasattr(Console, "_" + command.name.replace("-", "_")), command.name

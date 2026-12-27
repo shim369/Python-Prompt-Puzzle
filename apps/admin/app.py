@@ -65,10 +65,7 @@ async def end() -> None:
 @cl.on_message
 async def on_message(message: cl.Message) -> None:
     console = _console()
-    if message.command:
-        parsed: tuple[str, list[str]] | None = (message.command, message.content.split())
-    else:
-        parsed = parse(message.content)
+    parsed = parse(message.content, selected=message.command)
     expect: Expect | None = cl.user_session.get("expect")
     cl.user_session.set("expect", None)
     if parsed is None:

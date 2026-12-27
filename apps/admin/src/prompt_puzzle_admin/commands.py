@@ -99,10 +99,15 @@ class Reply:
     expect: Expect | None = None
 
 
-def parse(message: str) -> tuple[str, list[str]] | None:
-    """`/name args...` as (name, args); None when the message is not a command."""
+def parse(message: str, selected: str | None = None) -> tuple[str, list[str]] | None:
+    """`/name args...` as (name, args); None when the message is not a command.
+
+    `selected` is the command picked from the menu, whose message holds only the arguments. If
+    the command is typed out as well, what was typed counts.
+    """
+    message = message.strip()
     if not message.startswith("/"):
-        return None
+        return (selected, message.split()) if selected else None
     words = message[1:].split()
     if not words:
         return "", []
