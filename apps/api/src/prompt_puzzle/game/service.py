@@ -11,11 +11,12 @@ from uuid import UUID
 
 import structlog
 from pydantic import TypeAdapter
-from sqlalchemy import and_, func, select
+from sqlalchemy import func, select
 from sqlalchemy.dialects.postgresql import distinct_on
 from sqlalchemy.ext.asyncio import AsyncEngine, async_sessionmaker
 
 from prompt_puzzle.clock import Clock
+from prompt_puzzle.db.engine import autocommit
 from prompt_puzzle.db.models import Player, PromptVersion, Puzzle, Submission
 from prompt_puzzle.game.admin import GAME_KEY_NAME, PromptKind, latest_prompt
 from prompt_puzzle.game.content import Language
@@ -92,7 +93,9 @@ class GameService:
         self, engine: AsyncEngine, gateway: GatewayService, limits: GameLimits, clock: Clock
     ) -> None:
         self._engine = engine
-        self._sessions = async_sessionmaker(engine, expire_on_commit=False)
+        # Every read and write here is a single statement.
+        self._reads = autocommit(engine)
+        self._sessions = async_sessionmaker(self._reads, expire_on_commit=False)
         self._gateway = gateway
         self._limits = limits
         self._clock = clock
@@ -143,7 +146,7 @@ class GameService:
         """Each player's best passed submission: fewest tokens, then earliest."""
         puzzle = await self._published(slug)
         attempts = (
-            select(Submission.player_id, func.count().label("attempts"))
+            select(Submission.player_id, func.max(Submission.attempt).label("attempts"))
             .where(Submission.puzzle_id == puzzle.id)
             .group_by(Submission.player_id)
             .subquery()
@@ -173,7 +176,7 @@ class GameService:
             .order_by(best.c.prompt_tokens, best.c.created_at)
             .limit(RANKING_SIZE)
         )
-        async with self._engine.connect() as connection:
+        async with self._reads.connect() as connection:
             rows = (await connection.execute(statement)).all()
         return [
             {
@@ -311,13 +314,14 @@ class GameService:
         return self._principal
 
     async def _next_attempt(self, player_id: UUID, puzzle_id: UUID) -> int:
-        async with self._engine.connect() as connection:
-            count = await connection.scalar(
-                select(func.count())
-                .select_from(Submission)
-                .where(and_(Submission.player_id == player_id, Submission.puzzle_id == puzzle_id))
+        async with self._reads.connect() as connection:
+            # Not a count: old failed attempts are deleted (retention.py).
+            last = await connection.scalar(
+                select(func.max(Submission.attempt)).where(
+                    Submission.player_id == player_id, Submission.puzzle_id == puzzle_id
+                )
             )
-        return int(count or 0) + 1
+        return int(last or 0) + 1
 
     async def _check_player_limits(self, player_id: UUID, now: datetime) -> None:
         limit = Limit(
@@ -330,7 +334,7 @@ class GameService:
                 "Too many submissions. Wait a minute and try again.",
                 headers={"Retry-After": str(seconds_until_next_minute(now))},
             )
-        async with self._engine.connect() as connection:
+        async with self._reads.connect() as connection:
             used = await connection.scalar(
                 select(func.coalesce(func.sum(Submission.llm_tokens), 0)).where(
                     Submission.player_id == player_id, Submission.created_at >= day_start(now)

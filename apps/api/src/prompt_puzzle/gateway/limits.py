@@ -16,6 +16,7 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
 from prompt_puzzle.clock import Clock
+from prompt_puzzle.db.engine import autocommit
 from prompt_puzzle.db.models import AuditLog, RateCounter
 
 QUOTA_TIMEZONE = ZoneInfo("America/Los_Angeles")
@@ -87,7 +88,7 @@ async def tokens_used_since(
         statement = statement.where(AuditLog.tenant_id == tenant_id)
     if provider is not None:
         statement = statement.where(AuditLog.provider == provider)
-    async with engine.connect() as connection:
+    async with autocommit(engine).connect() as connection:
         return int((await connection.execute(statement)).scalar_one())
 
 

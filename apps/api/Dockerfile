@@ -39,4 +39,6 @@ COPY --from=builder /app/tiktoken tiktoken
 COPY apps/api/alembic.ini .
 USER 10001:10001
 EXPOSE 8000
-CMD ["uvicorn", "--factory", "prompt_puzzle.main:create_app", "--host", "0.0.0.0", "--port", "8000", "--no-access-log"]
+# Connections stay open longer than callers and the ingress keep them, so that none is closed
+# just as a request arrives on it.
+CMD ["uvicorn", "--factory", "prompt_puzzle.main:create_app", "--host", "0.0.0.0", "--port", "8000", "--no-access-log", "--timeout-keep-alive", "75"]

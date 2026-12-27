@@ -11,6 +11,7 @@ from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncEngine
 
 from prompt_puzzle.config import Settings
+from prompt_puzzle.db.engine import autocommit
 
 logger = structlog.stdlib.get_logger(__name__)
 router = APIRouter(tags=["health"])
@@ -33,7 +34,7 @@ async def readyz(request: Request, response: Response) -> Health:
     settings: Settings = request.app.state.settings
     try:
         async with asyncio.timeout(settings.database_timeout_seconds):
-            async with engine.connect() as connection:
+            async with autocommit(engine).connect() as connection:
                 await connection.execute(text("SELECT 1"))
     except (OSError, SQLAlchemyError) as error:  # TimeoutError is an OSError
         # Log the type only: driver messages can include connection details.

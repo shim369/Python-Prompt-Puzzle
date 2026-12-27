@@ -8,7 +8,7 @@ from typing import Any
 import pytest
 from fastapi.testclient import TestClient
 from httpx2 import Response
-from sqlalchemy import select, update
+from sqlalchemy import delete, select, update
 
 from game_support import PUZZLES, SECRET, Scripted, query, setup_game
 from helpers import FakeClock
@@ -416,3 +416,19 @@ def test_token_counter(make_client: MakeClient) -> None:
 
     assert client.post("/game/tokens", json={"prompt": "Uppercase:"}).json() == {"tokens": 3}
     assert client.post("/game/tokens", json={"prompt": "x" * 501}).status_code == 400
+
+
+def test_attempt_numbers_survive_the_deletion_of_old_attempts(
+    make_client: MakeClient, scripted: Scripted, migrated_database_url: str
+) -> None:
+    client = make_client()
+    _join(client, "alice")
+    scripted.reply = "wrong"
+    _submit(client, "uppercase", "Try:")
+    _submit(client, "uppercase", "Again:")
+    scripted.reply = None
+    assert _submit(client, "uppercase", "Uppercase:")["attempt"] == 3
+    query(migrated_database_url, delete(Submission).where(Submission.status == "failed"))
+
+    assert _submit(client, "uppercase", "Uppercase it:")["attempt"] == 4
+    assert client.get("/game/puzzles/uppercase/ranking").json()[0]["attempts"] == 4

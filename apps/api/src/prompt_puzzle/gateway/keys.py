@@ -9,6 +9,7 @@ from uuid import UUID
 from sqlalchemy import Select, or_, select
 from sqlalchemy.ext.asyncio import AsyncEngine
 
+from prompt_puzzle.db.engine import autocommit
 from prompt_puzzle.db.models import ApiKey, Tenant
 
 KEY_PREFIX = "pp_"
@@ -48,7 +49,7 @@ _PRINCIPAL = select(
 async def _fetch_principal(
     engine: AsyncEngine, statement: Select[UUID, UUID, int, int, int]
 ) -> Principal | None:
-    async with engine.connect() as connection:
+    async with autocommit(engine).connect() as connection:
         row = (await connection.execute(statement)).first()
     if row is None:
         return None

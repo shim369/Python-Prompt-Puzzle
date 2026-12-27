@@ -8,6 +8,7 @@ import structlog
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncEngine, async_sessionmaker
 
+from prompt_puzzle.db.engine import autocommit
 from prompt_puzzle.db.models import AuditLog
 from prompt_puzzle.gateway.keys import Principal
 from prompt_puzzle.providers import ChatRequest, Usage
@@ -60,7 +61,7 @@ class AuditWriter:
             )
             row.completion_content = "".join(entry.completion)
         try:
-            async with async_sessionmaker(self._engine).begin() as session:
+            async with async_sessionmaker(autocommit(self._engine)).begin() as session:
                 session.add(row)
         except (OSError, SQLAlchemyError) as error:
             logger.error("audit_write_failed", error_type=type(error).__name__)
