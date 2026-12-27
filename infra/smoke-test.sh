@@ -18,10 +18,14 @@ report() { # <ok|fail> <message>
 code=000
 for _ in 1 2 3 4 5 6 7 8; do
   code=$(status "$web/en")
-  [ "$code" = 200 ] && break
+  # The page answers 200 even without the API, so look for a puzzle.
+  if [ "$code" = 200 ]; then
+    curl -s -m 60 "$web/en" | grep -q "/en/puzzles/" && break
+    code="200 without puzzles"
+  fi
   sleep 10
 done
-[ "$code" = 200 ] && report ok "the game answers" || report fail "the game returned $code"
+[ "$code" = 200 ] && report ok "the game lists puzzles" || report fail "the game returned $code"
 
 code=$(status "$api/healthz")
 [ "$code" != 200 ] && report ok "the API is not public ($code)" || report fail "THE API IS PUBLIC"

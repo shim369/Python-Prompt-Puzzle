@@ -1,0 +1,86 @@
+name: Operations
+
+# GitHub emails the owner when a run fails. What to do then: docs/ops/runbook.md
+# Turn it off when the Azure resources are deleted: gh workflow disable operations.yml
+on:
+  schedule:
+    - cron: "17 */6 * * *"
+    - cron: "43 18 * * *" # 03:43 in Japan
+  workflow_dispatch:
+    inputs:
+      job:
+        type: choice
+        options: [logs, daily]
+        default: logs
+
+permissions: {}
+
+defaults:
+  run:
+    shell: bash # with pipefail, so that `| tee` does not hide a failure
+
+concurrency:
+  group: operations-${{ github.event.schedule || inputs.job }}
+
+jobs:
+  logs:
+    # Reads logs only, so the apps stay at zero.
+    if: github.event.schedule == '17 */6 * * *' || inputs.job == 'logs'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: Azure/login@dd104cccd42cbd608de2c6d3d0c5822097a29b4e # v3.1.1
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+      - name: Compare the logs with the SLOs
+        run: |
+          LOG_WORKSPACE_ID=$(az monitor log-analytics workspace show -g "$AZURE_RESOURCE_GROUP" -n prompt-puzzle-logs --query customerId -o tsv)
+          LOG_TOKEN=$(az account get-access-token --resource https://api.loganalytics.io --query accessToken -o tsv)
+          echo "::add-mask::$LOG_TOKEN"
+          export LOG_WORKSPACE_ID LOG_TOKEN
+          python3 infra/monitor/slo_check.py | tee -a "$GITHUB_STEP_SUMMARY"
+        env:
+          AZURE_RESOURCE_GROUP: ${{ vars.AZURE_RESOURCE_GROUP }}
+
+  daily:
+    if: github.event.schedule == '43 18 * * *' || inputs.job == 'daily'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: "0.14.0"
+      - name: Delete old records and check the database size
+        run: uv run --locked --no-dev --package prompt-puzzle-api prompt-puzzle purge | tee -a "$GITHUB_STEP_SUMMARY"
+        env:
+          PP_DATABASE_URL: ${{ secrets.PP_DATABASE_URL }}
+          PP_DATABASE_TIMEOUT_SECONDS: "30"
+      - uses: Azure/login@dd104cccd42cbd608de2c6d3d0c5822097a29b4e # v3.1.1
+        if: ${{ !cancelled() }}
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+      - name: Check the site from the internet
+        if: ${{ !cancelled() }}
+        run: |
+          read -r web admin deployed < <(az deployment group list -g "$AZURE_RESOURCE_GROUP" \
+            --query "[?starts_with(name, 'deploy-') && properties.provisioningState == 'Succeeded'] | [0].properties.outputs.[webUrl.value, adminUrl.value, adminDeployed.value]" \
+            -o tsv | tr '\n' ' '; echo)
+          bash infra/smoke-test.sh "$web" "$admin" "${deployed,,}" | tee -a "$GITHUB_STEP_SUMMARY"
+        env:
+          AZURE_RESOURCE_GROUP: ${{ vars.AZURE_RESOURCE_GROUP }}

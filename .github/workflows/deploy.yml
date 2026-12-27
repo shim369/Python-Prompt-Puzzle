@@ -3,6 +3,11 @@ name: Deploy
 # Started by hand. Setup and the list of secrets: docs/ops/deploy.md
 on:
   workflow_dispatch:
+    inputs:
+      prepare_only:
+        description: Push the images and migrate only, for a gradual release (docs/ops/release.md)
+        type: boolean
+        default: false
 
 permissions: {}
 
@@ -58,23 +63,13 @@ jobs:
           BUILD: ${{ matrix.build }}
           GH_TOKEN: ${{ github.token }}
 
-  deploy:
+  migrate:
     needs: images
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 10
     permissions:
-      contents: read
-      id-token: write # signs in to Azure without a stored password
       packages: read
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - name: Install Bicep
-        run: |
-          curl -fsSL -o "$RUNNER_TEMP/bicep" https://github.com/Azure/bicep/releases/download/v0.50.24/bicep-linux-x64
-          echo "34ed5bae619f0f3ed2a131ea8b297a4a7236ca848ff31118a36732b52885a01f  $RUNNER_TEMP/bicep" | sha256sum --check
-          sudo install "$RUNNER_TEMP/bicep" /usr/local/bin/bicep
       # Before the new version starts. Migrations must therefore also suit the running one.
       - name: Migrate the database and add missing puzzles
         run: |
@@ -85,6 +80,24 @@ jobs:
         env:
           PP_DATABASE_URL: ${{ secrets.PP_DATABASE_URL }}
           GH_TOKEN: ${{ github.token }}
+
+  deploy:
+    needs: migrate
+    if: ${{ !inputs.prepare_only }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      id-token: write # signs in to Azure without a stored password
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install Bicep
+        run: |
+          curl -fsSL -o "$RUNNER_TEMP/bicep" https://github.com/Azure/bicep/releases/download/v0.50.24/bicep-linux-x64
+          echo "34ed5bae619f0f3ed2a131ea8b297a4a7236ca848ff31118a36732b52885a01f  $RUNNER_TEMP/bicep" | sha256sum --check
+          sudo install "$RUNNER_TEMP/bicep" /usr/local/bin/bicep
       - uses: Azure/login@dd104cccd42cbd608de2c6d3d0c5822097a29b4e # v3.1.1
         with:
           client-id: ${{ vars.AZURE_CLIENT_ID }}
