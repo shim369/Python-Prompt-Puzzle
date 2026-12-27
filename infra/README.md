@@ -13,6 +13,8 @@ Azure の構成を Bicep で定義します。手順は [docs/ops/deploy.md](../
 | マネージド ID | GitHub Actions のサインイン | 無料 |
 | 予算 | 月 100 円の 10% と 100% で通知 | 公式文書に課金の記載なし |
 
+アプリはデータベースと同じシンガポール、ログは東日本に置きます([ADR 0020](../docs/adr/0020-database-distance.md))。API は 0.5 vCPU / 1 GiB、ほかは 0.25 vCPU / 0.5 GiB です。ゲームを開いている時間が月に約 66 時間を超えると、無料枠を使い切ります。毎日の確認が使うのは、その 1 割ほどの見込みです。
+
 無料枠はサブスクリプション全体の合計です。Container Registry、Key Vault、データベース、Azure OpenAI は作りません。
 
 ## ファイル
@@ -24,7 +26,8 @@ Azure の構成を Bicep で定義します。手順は [docs/ops/deploy.md](../
 | `main.bicepparam` | 環境変数から値を渡す。秘密情報は書かない |
 | `modules/admin.bicep` | 管理コンソール。認証を設定してから外部に開く |
 | `check-resources.sh` | 上の表にない種類のリソースがあれば失敗する(CI) |
-| `smoke-test.sh` | デプロイ後に外から確かめる |
+| `smoke-test.sh` | デプロイ後と毎日、外から確かめる |
+| `monitor/slo_check.py` | 本番のログを SLO の閾値と比べる([docs/ops/slo.md](../docs/ops/slo.md)) |
 
 ## 検証
 

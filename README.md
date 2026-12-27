@@ -4,9 +4,13 @@
 
 LLM の呼び出しは、OpenAI 互換の自作ゲートウェイに集めます。レート制限とトークン計測をここで行い、無料枠の中で遊び続けられるようにします。
 
+![お題を選び、プロンプトを短くしながら合格するまで](docs/demo/demo.gif)
+
+手元で偽の LLM を相手に録画しました([動画](docs/demo/demo.webm))。
+
 ## 現在の状態
 
-全8フェーズのうち、フェーズ7(Azure へのデプロイ)まで終え、[公開しています](https://prompt-puzzle-web.calmwater-6c301d66.japaneast.azurecontainerapps.io)。Azure 無料アカウントの期限(2027 年 1 月下旬)の前に、続けるかどうかを決めます。
+全8フェーズを終え、[公開しています](https://prompt-puzzle-web.calmwater-6c301d66.japaneast.azurecontainerapps.io)。Azure 無料アカウントの期限(2027 年 1 月下旬)の前に、続けるかどうかを決めます。
 
 | フェーズ | 内容 | 状態 |
 | --- | --- | --- |
@@ -17,9 +21,9 @@ LLM の呼び出しは、OpenAI 互換の自作ゲートウェイに集めます
 | 5 | LLM の評価 | 完了 |
 | 6 | 管理 API と管理コンソール | 完了 |
 | 7 | Azure へのデプロイ | 完了 |
-| 8 | 運用設計 | 未着手 |
+| 8 | 運用設計 | 完了 |
 
-## 完成時の構成
+## 構成
 
 運用費 0 円で公開するため、無料枠だけを使います。
 
@@ -46,6 +50,7 @@ Gemini の無料枠の上限に近づくと、Mock が答えるデモモード�
 | `infra` | Bicep |
 | `docs/adr` | 設計判断の記録 |
 | `docs/test` | テスト仕様書 |
+| `loadtest` | 負荷試験 |
 | `docs/ops` | 運用設計 |
 
 ## ローカルでの起動
@@ -152,6 +157,12 @@ DB を使うテストは一時データベースを作るので、開発用の�
 
 インターネットに公開するのはゲーム画面だけです。API は環境の内側からだけ呼べ、管理コンソールは Entra ID で指定した 1 人だけが使えます。
 
+## 運用
+
+目標は、ゲーム API の可用性が月 99.5%、送信から判定までの p95 が 8 秒以下、ゲートウェイの追加遅延の p95 が 100 ms 以下です。50 人が同時に遊んでも満たすことを、手元の[負荷試験](loadtest/README.md)で確かめました(DB と同じリージョン、API は 0.5 vCPU の条件)。
+
+GitHub Actions が 6 時間ごとに本番のログを閾値と比べ、毎日、30 日を過ぎた記録を消してゲームを外から開きます。異常があればメールで知らせます。障害対応、リリース、バックアップの手順は [docs/ops](docs/ops/README.md) にあります。
+
 ## セキュリティ
 
 [OWASP Top 10 for LLM Applications 2025](https://genai.owasp.org/llm-top-10/) に沿った対策です。
@@ -189,3 +200,5 @@ DB を使うテストは一時データベースを作るので、開発用の�
 - [0016 Azure へのデプロイ構成](docs/adr/0016-azure-deployment.md)
 - [0017 Application Insights には許可した項目だけを送る](docs/adr/0017-telemetry-allowlist.md)
 - [0018 管理コンソールのコンテナを変更できなくする](docs/adr/0018-admin-container-filesystem.md)
+- [0019 記録の削除と監視を GitHub Actions で動かす](docs/adr/0019-retention-and-monitoring.md)
+- [0020 アプリを DB の近くに置き、往復を減らす](docs/adr/0020-database-distance.md)

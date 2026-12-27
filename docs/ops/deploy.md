@@ -8,7 +8,7 @@
 
 | もの | 内容 |
 | --- | --- |
-| Neon のプロジェクト | 無料プラン。日本に近いリージョンを選び、**プーラーを通さない(direct)** 接続文字列を使う |
+| Neon のプロジェクト | 無料プラン。アプリと同じシンガポールを選び([ADR 0020](../adr/0020-database-distance.md))、**プーラーを通さない(direct)** 接続文字列を使う |
 | Gemini の API キー | 請求先アカウントを紐づけていないプロジェクトのもの。省くとデモモードになる |
 | GitHub のトークン | classic、権限は `read:packages` だけ。Azure が非公開イメージを取得するときに使う。期限は公開期間より長くする(切れると起動できない) |
 | Azure CLI | `brew install azure-cli` |
@@ -93,17 +93,37 @@ gh variable set ADMIN_USER_OBJECT_ID --body "$(az ad signed-in-user show --query
 
 ## 5. 費用の確認
 
-最初の 3 日は毎日、Azure Portal の「コスト分析」を開きます。反映には 8〜24 時間かかります。想定外の項目があれば、原因を調べる前に手順 7 で止めます。予算アラートは通知だけで、課金は止めません。
+最初の 3 日は毎日、Azure Portal の「コスト分析」を開きます。反映には 8〜24 時間かかります。想定外の項目があれば、原因を調べる前に手順 8 で止めます。予算アラートは通知だけで、課金は止めません。
 
 ## 6. 切り戻し
 
-直前のコミットに戻すには、`git revert` して CI の成功を待ち、Deploy を実行します。DB の移行は戻りません。
+[リリース手順](release.md#前の版に戻す)にあります。
 
-## 7. 停止と削除
+## 7. リージョンを変える
 
-無料アカウントの期限の数日前に、削除するか従量課金に移るかを決めます。リソースグループを消すと、中のリソースはすべて戻せなくなります。
+Container Apps 環境のリージョンは後から変えられません。アプリと環境を消してから配置し直します。**ゲームは十数分止まり、URL が変わります。** DB、ログ、シークレットは残ります。
 
 ```sh
+for app in admin web api; do az containerapp delete -g rg-prompt-puzzle -n "prompt-puzzle-$app" --yes; done
+az containerapp env delete -g rg-prompt-puzzle -n prompt-puzzle-env --yes
+gh workflow run deploy.yml --ref main
+```
+
+配置が終わったら、新しい `adminUrl` で Entra ID のリダイレクト先を更新し、README の URL を直します。
+
+```sh
+admin_url=$(az deployment group list -g rg-prompt-puzzle \
+  --query "[?starts_with(name, 'deploy-')] | [0].properties.outputs.adminUrl.value" -o tsv)
+az ad app update --id "$(gh variable get ADMIN_ENTRA_CLIENT_ID)" \
+  --web-redirect-uris "$admin_url/.auth/login/aad/callback"
+```
+
+## 8. 停止と削除
+
+無料アカウントの期限の数日前に、削除するか従量課金に移るかを決めます。リソースグループを消すと、中のリソースはすべて戻せなくなります。残したい記録があれば、先に[バックアップ](backup.md)を取ります。
+
+```sh
+gh workflow disable operations.yml                # 監視の失敗メールを止める
 az resource list -g rg-prompt-puzzle -o table   # 消えるものを確かめる
 az group delete -n rg-prompt-puzzle
 az consumption budget delete --budget-name prompt-puzzle

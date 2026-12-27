@@ -48,6 +48,7 @@ uv run --env-file .env prompt-puzzle setup-game   # ゲームのテナントと�
 uv run --env-file .env prompt-puzzle export-puzzles   # DB のお題を TOML で書き出す(DB が正本、docs/adr/0014)
 uv run --env-file .env pytest -m external     # 実際の Gemini を呼ぶテスト。CI では実行しない
 PP_EVAL_API_KEY=... uv run prompt-puzzle-eval run   # ゲートウェイ経由の評価。API を先に起動(evals/README.md)
+bash loadtest/run.sh 2 60 0.5              # 負荷試験。外部は呼ばない(DB までの往復 ms、秒数、vCPU)
 docker build -f apps/api/Dockerfile -t prompt-puzzle-api .
 bicep lint infra/main.bicep && bash infra/check-resources.sh   # Azure には接続しない。デプロイは docs/ops/deploy.md
 ```
@@ -68,6 +69,7 @@ npm ci
 npm run dev                               # http://localhost:3000(先に API を起動)
 npm run lint && npm run typecheck
 npm run test:coverage                     # Vitest
+npm run demo:record                       # README のデモ動画を撮る
 npm run test:e2e                          # Playwright。偽の LLM と API も起動する
 docker build -t prompt-puzzle-web .
 ```
