@@ -10,7 +10,7 @@ LLM の呼び出しは、OpenAI 互換の自作ゲートウェイに集めます
 
 ## 現在の状態
 
-全8フェーズを終え、[公開しています](https://prompt-puzzle-web.calmwater-6c301d66.japaneast.azurecontainerapps.io)。Azure 無料アカウントの期限(2027 年 1 月下旬)の前に、続けるかどうかを決めます。
+全8フェーズを終え、[公開しています](https://prompt-puzzle-web.redtree-c269a8b5.southeastasia.azurecontainerapps.io)。Azure 無料アカウントの期限(2027 年 1 月下旬)の前に、続けるかどうかを決めます。
 
 | フェーズ | 内容 | 状態 |
 | --- | --- | --- |
