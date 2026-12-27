@@ -1,4 +1,4 @@
-// One container app on the Consumption profile: smallest size, scales to zero, one replica.
+// One container app on the Consumption profile: small, scales to zero, one replica.
 param name string
 param location string
 param environmentId string
@@ -9,6 +9,10 @@ param port int
 param external bool
 
 param env array = []
+
+@description('In quarters of a vCPU; each comes with 0.5 GiB of memory')
+@allowed([1, 2])
+param size int = 1
 
 @description('Secret name to value')
 @secure()
@@ -57,7 +61,9 @@ resource app 'Microsoft.App/containerApps@2025-01-01' = {
           name: 'app'
           image: image
           env: env
-          resources: { cpu: json('0.25'), memory: '0.5Gi' }
+          resources: size == 1
+            ? { cpu: json('0.25'), memory: '0.5Gi' }
+            : { cpu: json('0.5'), memory: '1Gi' }
           probes: [
             union(
               { type: 'Startup', periodSeconds: 3, timeoutSeconds: 3, failureThreshold: 40 },

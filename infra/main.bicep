@@ -5,6 +5,9 @@ targetScope = 'resourceGroup'
 
 param location string = resourceGroup().location
 
+@description('Where the apps run: the region of the Neon database, Singapore (docs/adr/0020)')
+param appLocation string = 'southeastasia'
+
 @description('Image names without tags, for example ghcr.io/<owner>/<repo>')
 param imageRepository string
 
@@ -67,7 +70,7 @@ resource insights 'Microsoft.Insights/components@2020-02-02' = {
 // No virtual network of our own: that would add a billed load balancer and public IPs.
 resource environment 'Microsoft.App/managedEnvironments@2025-01-01' = {
   name: '${prefix}-env'
-  location: location
+  location: appLocation
   properties: {
     appLogsConfiguration: {
       destination: 'log-analytics'
@@ -87,10 +90,12 @@ module api 'modules/container-app.bicep' = {
   name: 'api-${deploymentId}'
   params: {
     name: '${prefix}-api'
-    location: location
+    location: appLocation
     environmentId: environment.id
     image: '${imageRepository}/prompt-puzzle-api:${imageTag}'
     port: 8000
+    // With less, throttling alone breaks the gateway's 100 ms target (docs/adr/0020).
+    size: 2
     // Never public: only apps in this environment can reach it (docs/adr/0010).
     external: false
     // Startup and liveness must not depend on the database; readiness does.
@@ -132,7 +137,7 @@ module web 'modules/container-app.bicep' = {
   name: 'web-${deploymentId}'
   params: {
     name: '${prefix}-web'
-    location: location
+    location: appLocation
     environmentId: environment.id
     image: '${imageRepository}/prompt-puzzle-web:${imageTag}'
     port: 3000
@@ -150,7 +155,7 @@ module admin 'modules/admin.bicep' = if (deployAdmin) {
   name: 'admin-${deploymentId}'
   params: {
     name: '${prefix}-admin'
-    location: location
+    location: appLocation
     environmentId: environment.id
     image: '${imageRepository}/prompt-puzzle-admin:${imageTag}'
     deploymentId: deploymentId
