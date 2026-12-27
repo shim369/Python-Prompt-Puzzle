@@ -6,15 +6,13 @@
 
 LLM の呼び出しは、OpenAI 互換の自作ゲートウェイに集めます。レート制限とトークン計測をここで行い、無料枠の中で遊び続けられるようにします。
 
-**公開中: https://prompt-puzzle-web.redtree-c269a8b5.southeastasia.azurecontainerapps.io**
-
 ![お題を選び、プロンプトを短くしながら合格するまで](docs/demo/demo.gif)
 
 手元で偽の LLM を相手に録画しました([動画](docs/demo/demo.webm))。
 
 ## 構成
 
-運用費 0 円で公開するため、無料枠だけを使います。
+運用費 0 円で公開できるように、無料枠だけを使う構成です。2026 年 12 月に Azure と Neon で公開し、今は閉じています。手元ではすべて動かせます。
 
 ```mermaid
 flowchart LR
@@ -138,7 +136,7 @@ DB を使うテストは一時データベースを作るので、開発用の�
 
 ## Azure へのデプロイ
 
-手順は [docs/ops/deploy.md](docs/ops/deploy.md) にあります。作るリソースは次のとおりで、無料枠の条件と定義は [infra/README.md](infra/README.md) に載せています。
+手順は、停止と削除も含めて [docs/ops/deploy.md](docs/ops/deploy.md) にあります。作るリソースは次のとおりで、無料枠の条件と定義は [infra/README.md](infra/README.md) に載せています。
 
 - Container Apps 環境と、アプリ 3 つ(画面、API、管理コンソール)
 - Log Analytics と Application Insights
@@ -150,7 +148,7 @@ DB を使うテストは一時データベースを作るので、開発用の�
 
 目標は、ゲーム API の可用性が月 99.5%、送信から判定までの p95 が 8 秒以下、ゲートウェイの追加遅延の p95 が 100 ms 以下です。50 人が同時に遊んでも遅延の 2 つを満たすことを、手元の[負荷試験](loadtest/README.md)で確かめました(DB と同じリージョン、API は 0.5 vCPU の条件)。
 
-GitHub Actions が 6 時間ごとに本番のログを閾値と比べ、毎日、30 日を過ぎた記録を消してゲームを外から開きます。異常があればメールで知らせます。障害対応、リリース、バックアップの手順は [docs/ops](docs/ops/README.md) にあります。
+公開中は、GitHub Actions が 6 時間ごとに本番のログを閾値と比べ、毎日、30 日を過ぎた記録を消してゲームを外から開きます。異常があればメールで知らせます。障害対応、リリース、バックアップの手順は [docs/ops](docs/ops/README.md) にあります。
 
 ## セキュリティ
 

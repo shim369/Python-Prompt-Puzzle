@@ -6,15 +6,13 @@ A puzzle game: get an LLM to give the right answer with the shortest prompt you 
 
 Every LLM call goes through a home-made, OpenAI-compatible gateway. It handles rate limits and token counting, so the game can keep running within free tiers.
 
-**Live: https://prompt-puzzle-web.redtree-c269a8b5.southeastasia.azurecontainerapps.io**
-
 ![Choosing a puzzle, then passing it with shorter and shorter prompts](docs/demo/demo-en.gif)
 
 Recorded locally with a fake LLM ([video](docs/demo/demo-en.webm)). The game is available in English and Japanese.
 
 ## Architecture
 
-The game runs at no cost, using only free tiers.
+Designed to be hosted at no cost, using only free tiers. It ran on Azure and Neon in December 2026 and is now closed; everything below still runs locally.
 
 ```mermaid
 flowchart LR
@@ -140,7 +138,7 @@ Golden datasets for each puzzle ([evals/golden/](evals/golden/)) check on every 
 
 ## Deploying to Azure
 
-The steps are in [docs/ops/deploy.md](docs/ops/deploy.md). These are the resources it creates; the free-tier conditions and definitions are in [infra/README.md](infra/README.md).
+The steps, including how to take it down, are in [docs/ops/deploy.md](docs/ops/deploy.md). These are the resources it creates; the free-tier conditions and definitions are in [infra/README.md](infra/README.md).
 
 - A Container Apps environment with three apps (game, API, admin console)
 - Log Analytics and Application Insights
@@ -152,7 +150,7 @@ Only the game is open to the internet. The API can be reached only from inside t
 
 The targets are 99.5% monthly availability for the game API, a p95 of 8 seconds or less from submission to verdict, and a p95 of 100 ms or less added by the gateway. A local [load test](loadtest/README.md) met both latency targets with 50 simultaneous players (database in the same region, 0.5 vCPU for the API).
 
-GitHub Actions compares the production logs with the alert thresholds every six hours. Once a day it deletes records older than 30 days (passed attempts stay, for the rankings) and opens the game from outside. Failures are reported by email. The runbook and the release and backup procedures are in [docs/ops](docs/ops/README.md).
+While the game is deployed, GitHub Actions compares the production logs with the alert thresholds every six hours. Once a day it deletes records older than 30 days (passed attempts stay, for the rankings) and opens the game from outside. Failures are reported by email. The runbook and the release and backup procedures are in [docs/ops](docs/ops/README.md).
 
 ## Security
 
