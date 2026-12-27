@@ -4,11 +4,14 @@
 // - A prompt mentioning "upper" gets the input in capitals; any other prompt gets the input
 //   back unchanged.
 // - A prompt containing "simulate-outage" gets a 503, so the gateway switches to demo mode.
+// - Every answer waits FAKE_LLM_DELAY_MS (default 0), which load tests use.
 // - Grader requests (those with response_format) always pass.
 import { createServer } from "node:http";
 import process from "node:process";
+import { setTimeout } from "node:timers";
 
 const port = Number(process.env.FAKE_LLM_PORT ?? 18081);
+const delayMs = Number(process.env.FAKE_LLM_DELAY_MS ?? 0);
 
 function reply(content) {
   return {
@@ -44,6 +47,8 @@ createServer((req, res) => {
     const request = JSON.parse(body);
     const status = body.includes("simulate-outage") ? 503 : 200;
     const payload = status === 200 ? reply(answer(request)) : { error: { message: "down" } };
-    res.writeHead(status, { "content-type": "application/json" }).end(JSON.stringify(payload));
+    setTimeout(() => {
+      res.writeHead(status, { "content-type": "application/json" }).end(JSON.stringify(payload));
+    }, delayMs);
   });
 }).listen(port, "127.0.0.1");

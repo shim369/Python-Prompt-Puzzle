@@ -9,6 +9,7 @@ dependencies = ["prompt-puzzle-api", "prompt-puzzle-evals"]
 [dependency-groups]
 dev = [
     "httpx2>=2.18.1",
+    "locust>=2.48.0",
     "mypy>=2.5.0",
     "pip-audit>=2.10.1",
     "pytest>=9.2.0",
@@ -31,7 +32,7 @@ prompt-puzzle-evals = { workspace = true }
 
 [tool.ruff]
 line-length = 100
-src = ["apps/api/src", "apps/api/tests", "evals/src", "evals/tests"]
+src = ["apps/api/src", "apps/api/tests", "evals/src", "evals/tests", "infra/monitor", "loadtest"]
 
 [tool.ruff.lint]
 select = ["E", "F", "W", "I", "N", "UP", "ANN", "ASYNC", "B", "C4", "DTZ", "G", "LOG", "PT", "RET", "RUF", "S", "SIM", "T20"]
@@ -39,16 +40,18 @@ select = ["E", "F", "W", "I", "N", "UP", "ANN", "ASYNC", "B", "C4", "DTZ", "G", 
 [tool.ruff.lint.per-file-ignores]
 "apps/api/tests/**" = ["S101"]
 "evals/tests/**" = ["S101"]
+"infra/monitor/test_*.py" = ["S101"]
+"loadtest/**" = ["S311"]  # random pacing, not security
 
 [tool.mypy]
 strict = true
-files = ["apps/api/src", "apps/api/tests", "evals/src", "evals/tests"]
-mypy_path = ["apps/api/src", "apps/api/tests", "evals/src", "evals/tests"]
+files = ["apps/api/src", "apps/api/tests", "evals/src", "evals/tests", "infra/monitor", "loadtest"]
+mypy_path = ["apps/api/src", "apps/api/tests", "evals/src", "evals/tests", "infra/monitor", "loadtest"]
 explicit_package_bases = true
 plugins = ["pydantic.mypy"]
 
 [tool.pytest.ini_options]
-testpaths = ["apps/api/tests", "evals/tests"]
+testpaths = ["apps/api/tests", "evals/tests", "infra/monitor"]
 asyncio_mode = "auto"
 asyncio_default_fixture_loop_scope = "function"
 addopts = ["--strict-markers", "--strict-config", "-m", "not external"]
