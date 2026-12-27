@@ -17,6 +17,7 @@ from prompt_puzzle.db.engine import create_engine
 from prompt_puzzle.game import admin as game_admin
 from prompt_puzzle.game.content import dump_definitions, load_definitions
 from prompt_puzzle.gateway import admin
+from prompt_puzzle.retention import purge
 
 
 def _parser() -> argparse.ArgumentParser:
@@ -50,6 +51,16 @@ def _parser() -> argparse.ArgumentParser:
 
     export = commands.add_parser("export-puzzles", help="write the puzzles in the database as TOML")
     export.add_argument("--out", type=Path, help="default: standard output")
+
+    clean = commands.add_parser(
+        "purge", help="delete records older than 30 days, except passed submissions"
+    )
+    clean.add_argument(
+        "--max-mb",
+        type=int,
+        default=800,
+        help="fail when the database is larger than this afterwards (Neon's free plan: 1 GB)",
+    )
 
     commands.add_parser("list-keys", help="list keys by prefix; keys themselves are not stored")
     commands.add_parser("revoke-key", help="revoke a key by its prefix").add_argument("prefix")
@@ -116,6 +127,16 @@ async def _run(args: argparse.Namespace) -> None:
                     sys.stderr.write(f"wrote {args.out}\n")
                 else:
                     out.write(text)
+            case "purge":
+                purged = await purge(engine, utc_now())
+                megabytes = purged.database_bytes / 1_000_000
+                out.write(
+                    f"deleted: {purged.submissions} submissions, {purged.audit_logs} audit logs, "
+                    f"{purged.rate_counters} rate counters, {purged.players} players; "
+                    f"database: {megabytes:.1f} MB\n"
+                )
+                if megabytes > args.max_mb:
+                    raise admin.AdminError(f"the database is larger than {args.max_mb} MB")
             case "revoke-key":
                 await admin.revoke_api_key(engine, args.prefix, now=utc_now())
                 out.write(f"revoked {args.prefix}\n")
