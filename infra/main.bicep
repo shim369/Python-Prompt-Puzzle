@@ -69,8 +69,7 @@ resource insights 'Microsoft.Insights/components@2020-02-02' = {
 
 // No virtual network of our own: that would add a billed load balancer and public IPs.
 resource environment 'Microsoft.App/managedEnvironments@2025-01-01' = {
-  // Named after its region: moving means a new environment, and deleting one can take very long.
-  name: '${prefix}-env-sea'
+  name: '${prefix}-env'
   location: appLocation
   properties: {
     appLogsConfiguration: {
