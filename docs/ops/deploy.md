@@ -101,13 +101,17 @@ gh variable set ADMIN_USER_OBJECT_ID --body "$(az ad signed-in-user show --query
 
 ## 7. リージョンを変える
 
-Container Apps 環境のリージョンは後から変えられません。アプリと環境を消してから配置し直します。**ゲームは十数分止まり、URL が変わります。** DB、ログ、シークレットは残ります。
+Container Apps 環境のリージョンは後から変えられません。新しい名前の環境を作り、アプリを作り直します。**ゲームは 10 分ほど止まり、URL が変わります。** DB、ログ、シークレットは残ります。
+
+先に `infra/main.bicep` の `appLocation` と環境の名前を変えてプッシュし、`prepare_only=true` でイメージを登録しておくと、止まる時間が短くなります。
 
 ```sh
 for app in admin web api; do az containerapp delete -g rg-prompt-puzzle -n "prompt-puzzle-$app" --yes; done
-az containerapp env delete -g rg-prompt-puzzle -n prompt-puzzle-env --yes
 gh workflow run deploy.yml --ref main
+az containerapp env delete -g rg-prompt-puzzle -n <古い環境> --yes --no-wait
 ```
+
+環境の削除には 20 分以上かかることがあります(2026-12-27 に経験)。同じ名前を使うと、その間は配置できません。
 
 配置が終わったら、新しい `adminUrl` で Entra ID のリダイレクト先を更新し、README の URL を直します。
 
