@@ -1,37 +1,41 @@
-// Records the demo video for the README: npm run demo:record
+// Records the demo video for the READMEs: npm run demo:record, or DEMO_LANG=en npm run demo:record
 // The stack is the E2E one, so the answers come from the fake LLM.
 import { expect, test, type Page } from "@playwright/test";
 
+import { en } from "../src/lib/messages/en";
 import { ja } from "../src/lib/messages/ja";
+
+const lang = process.env.DEMO_LANG === "en" ? "en" : "ja";
+const t = lang === "en" ? en : ja;
 
 const pause = (page: Page, ms = 1200): Promise<void> => page.waitForTimeout(ms);
 
 async function run(page: Page, prompt: string): Promise<void> {
-  const box = page.getByLabel(ja.editor.label);
+  const box = page.getByLabel(t.editor.label);
   await box.fill("");
   await box.pressSequentially(prompt, { delay: 70 });
   await pause(page, 900);
-  await page.getByRole("button", { name: ja.editor.submit }).click();
+  await page.getByRole("button", { name: t.editor.submit }).click();
 }
 
 test("demo", async ({ page }) => {
-  await page.goto("/ja");
+  await page.goto(`/${lang}`);
   await pause(page, 1800);
-  await page.getByRole("link", { name: /大文字にせよ/ }).click();
+  await page.locator(`a[href="/${lang}/puzzles/uppercase"]`).click();
   await expect(page).toHaveURL(/uppercase$/);
   await pause(page);
 
-  await page.getByLabel(ja.join.nickname).pressSequentially("player1", { delay: 70 });
+  await page.getByLabel(t.join.nickname).pressSequentially("player1", { delay: 70 });
   await page.getByRole("checkbox").check();
   await pause(page, 700);
-  await page.getByRole("button", { name: ja.join.submit }).click();
+  await page.getByRole("button", { name: t.join.submit }).click();
   await expect(page.getByTestId("player")).toBeVisible();
   await pause(page);
 
   for (const [prompt, status] of [
-    ["Copy this text:", ja.result.failed],
-    ["Please convert this to uppercase:", ja.result.passed],
-    ["Upper:", ja.result.passed],
+    ["Copy this text:", t.result.failed],
+    ["Please convert this to uppercase:", t.result.passed],
+    ["Upper:", t.result.passed],
   ] as const) {
     await run(page, prompt);
     const result = page.getByRole("heading", { name: new RegExp(`${status}$`) });

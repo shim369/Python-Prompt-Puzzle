@@ -1,81 +1,72 @@
 # Python-Prompt-Puzzle
 
-できるだけ短いプロンプトで LLM に正解させるパズルゲームです。正解したプロンプトのうち、トークン数が少ないものほど上位になります。
+**English** | [日本語](README.ja.md)
 
-LLM の呼び出しは、OpenAI 互換の自作ゲートウェイに集めます。レート制限とトークン計測をここで行い、無料枠の中で遊び続けられるようにします。
+A puzzle game: get an LLM to give the right answer with the shortest prompt you can. Among the prompts that pass, the fewer tokens, the higher the rank.
 
-![お題を選び、プロンプトを短くしながら合格するまで](docs/demo/demo.gif)
+Every LLM call goes through a home-made, OpenAI-compatible gateway. It handles rate limits and token counting, so the game can keep running within free tiers.
 
-手元で偽の LLM を相手に録画しました([動画](docs/demo/demo.webm))。
+**Live: https://prompt-puzzle-web.redtree-c269a8b5.southeastasia.azurecontainerapps.io**
 
-## 現在の状態
+![Choosing a puzzle, then passing it with shorter and shorter prompts](docs/demo/demo-en.gif)
 
-全8フェーズを終え、[公開しています](https://prompt-puzzle-web.redtree-c269a8b5.southeastasia.azurecontainerapps.io)。Azure 無料アカウントの期限(2027 年 1 月下旬)の前に、続けるかどうかを決めます。
+Recorded locally with a fake LLM ([video](docs/demo/demo-en.webm)). The game is available in English and Japanese.
 
-| フェーズ | 内容 | 状態 |
-| --- | --- | --- |
-| 1 | 土台(API の骨組み、DB、ログ、CI) | 完了 |
-| 2 | LLM ゲートウェイ | 完了 |
-| 3 | ゲーム API と採点 | 完了 |
-| 4 | ゲーム画面 | 完了 |
-| 5 | LLM の評価 | 完了 |
-| 6 | 管理 API と管理コンソール | 完了 |
-| 7 | Azure へのデプロイ | 完了 |
-| 8 | 運用設計 | 完了 |
+## Architecture
 
-## 構成
-
-運用費 0 円で公開するため、無料枠だけを使います。
+The game runs at no cost, using only free tiers.
 
 ```mermaid
 flowchart LR
-    player["プレイヤー"] --> web["ゲーム画面<br/>Next.js"]
-    operator["運営者"] --> admin["管理コンソール<br/>Chainlit・Entra ID 認証"]
-    web --> api["ゲーム API + LLM ゲートウェイ<br/>FastAPI・内部公開のみ"]
+    player["Player"] --> web["Game<br/>Next.js"]
+    operator["Operator"] --> admin["Admin console<br/>Chainlit, Entra ID sign-in"]
+    web --> api["Game API + LLM gateway<br/>FastAPI, internal only"]
     admin --> api
-    api --> gemini["Gemini API<br/>無料枠"]
-    api --> ollama["Ollama<br/>ローカル開発"]
-    api --> mock["Mock<br/>CI・デモモード"]
-    api --> db["PostgreSQL<br/>本番は Neon"]
+    api --> gemini["Gemini API<br/>free tier"]
+    api --> ollama["Ollama<br/>local development"]
+    api --> mock["Mock<br/>CI and demo mode"]
+    api --> db["PostgreSQL<br/>Neon in production"]
 ```
 
-Gemini の無料枠の上限に近づくと、Mock が答えるデモモードに切り替わる設計です。
+When the Gemini free tier is close to its limit, the game switches to a demo mode answered by the mock model.
 
-| ディレクトリ | 内容 |
+| Directory | Contents |
 | --- | --- |
-| `apps/api` | ゲーム API と LLM ゲートウェイ(Python 3.15、FastAPI) |
-| `apps/web` | ゲーム画面(Next.js、TypeScript) |
-| `apps/admin` | 管理コンソール(Python 3.13 の独立プロジェクト) |
-| `evals` | LLM の評価 |
+| `apps/api` | Game API and LLM gateway (Python 3.15, FastAPI) |
+| `apps/web` | Game (Next.js, TypeScript) |
+| `apps/admin` | Admin console (a separate Python 3.13 project) |
+| `evals` | LLM evaluation |
 | `infra` | Bicep |
-| `docs/adr` | 設計判断の記録 |
-| `docs/test` | テスト仕様書 |
-| `loadtest` | 負荷試験 |
-| `docs/ops` | 運用設計 |
+| `loadtest` | Load test |
+| `docs/adr` | Design decisions |
+| `docs/test` | Test specifications |
+| `docs/ops` | Operations |
 
-## ローカルでの起動
+The documents in these directories are written in Japanese.
 
-[uv](https://docs.astral.sh/uv/) と Docker が必要です。
+## Running locally
+
+You need [uv](https://docs.astral.sh/uv/) and Docker.
 
 ```sh
 cp .env.example .env
 uv sync
 docker compose up -d --wait postgres
 uv run alembic -c apps/api/alembic.ini upgrade head
-uv run --env-file .env prompt-puzzle setup-game   # ゲーム用のテナントと、DB にないお題を入れる
+uv run --env-file .env prompt-puzzle setup-game   # adds the game's tenant and any missing puzzles
 uv run uvicorn --factory prompt_puzzle.main:create_app --no-access-log
 ```
 
-別のターミナルで確認します。
+Check it from another terminal.
 
 ```sh
-curl localhost:8000/healthz   # プロセスが動いているか
-curl localhost:8000/readyz    # DB に接続できるか
+curl localhost:8000/healthz   # is the process up?
+curl localhost:8000/readyz    # can it reach the database?
 ```
 
-API の仕様は <http://localhost:8000/docs> で見られます。
+The API reference is at <http://localhost:8000/docs>.
 
-ゲーム画面は別のターミナルで起動します(Node.js 26 が必要)。<http://localhost:3000> を開くと遊べます。Gemini のキーがないときは、`.env` の `PP_GAME_MODEL=mock` のとおり、すべての挑戦がデモモード(採点なし)になります。
+Start the game in another terminal (needs Node.js 26), then open <http://localhost:3000>. Without a Gemini key, `PP_GAME_MODEL=mock` in `.env` puts every attempt in demo mode, which is not scored.
 
 ```sh
 cd apps/web
@@ -83,122 +74,124 @@ npm ci
 npm run dev
 ```
 
-## LLM ゲートウェイを試す
+## Trying the LLM gateway
 
-OpenAI 互換なので、OpenAI の SDK や curl からそのまま呼べます。テナントと API キーは CLI で作ります。キーは一度しか表示されません。
+The gateway is OpenAI-compatible, so the OpenAI SDK and curl work as they are. Create tenants and API keys with the CLI. A key is shown only once.
 
 ```sh
 uv run --env-file .env prompt-puzzle create-tenant demo
-uv run --env-file .env prompt-puzzle create-key demo     # pp_... が表示される
+uv run --env-file .env prompt-puzzle create-key demo     # prints pp_...
 
 curl localhost:8000/v1/chat/completions \
   -H "Authorization: Bearer pp_..." -H "Content-Type: application/json" \
   -d '{"model": "mock", "messages": [{"role": "user", "content": "hi"}]}'
 ```
 
-| モデル名 | 送り先 | 使う条件 |
+| Model | Goes to | Available when |
 | --- | --- | --- |
-| `mock` | 決まった答えを返す Mock | 常に使える |
-| `default` | Gemini 3.5 Flash-Lite | `.env` に `PP_GEMINI_API_KEY` を設定する |
+| `mock` | A mock that returns a fixed answer | Always |
+| `default` | Gemini 3.5 Flash-Lite | `PP_GEMINI_API_KEY` is set in `.env` |
 
-`PP_MODEL_ROUTES` でモデル名と送り先の対応を変えられます。Ollama は `PP_OLLAMA_BASE_URL` を設定すると使えます。Gemini の無料枠を守るため、ゲートウェイ全体の毎分・毎日の上限を手前に設けています。上限に近づいたり Gemini が応答しなくなったりすると、Mock が答えるデモモードに切り替わります。応答ヘッダーの `X-PP-Provider` が `mock` なら、デモモードの答えです。
+`PP_MODEL_ROUTES` changes which model each name goes to. Ollama is available once `PP_OLLAMA_BASE_URL` is set. To stay within the Gemini free tier, the gateway has its own per-minute and per-day limits, set below Gemini's. Near those limits, or when Gemini stops responding, it switches to demo mode. An answer whose `X-PP-Provider` header is `mock` came from demo mode.
 
-## ゲーム API を試す
+## Trying the game API
 
-`.env` の `PP_SESSION_SECRET` を設定してから起動します。Gemini のキーがないときは `PP_GAME_MODEL=mock` にすると、すべての送信がデモモード(採点なし)になります。
+Set `PP_SESSION_SECRET` in `.env` before starting. Without a Gemini key, set `PP_GAME_MODEL=mock` to put every submission in demo mode, which is not scored.
 
 ```sh
-# 参加(18歳以上であることと、入力が Gemini API に送られることへの同意が必要)
+# Join. Players must be 18 or over and agree that their input is sent to the Gemini API.
 curl -c jar -X POST localhost:8000/game/session \
   -H "Content-Type: application/json" -d '{"nickname": "alice", "accept_terms": true}'
 
-curl -b jar "localhost:8000/game/puzzles?lang=ja"
+curl -b jar "localhost:8000/game/puzzles?lang=en"
 curl -b jar -X POST localhost:8000/game/puzzles/uppercase/submissions \
   -H "Content-Type: application/json" -d '{"prompt": "Uppercase:"}'
 curl localhost:8000/game/puzzles/uppercase/ranking
 ```
 
-スコアはプロンプトのトークン数(tiktoken の `o200k_base`)です。プロンプトに模範解答を書くと失格になります。お題は最初に [puzzles.toml](apps/api/src/prompt_puzzle/game/puzzles.toml) から DB に入り、その後は DB が正本です。管理 API(管理コンソール)で編集し、`prompt-puzzle export-puzzles` で TOML に書き出せます。puzzles.toml の内容で上書きするときは `setup-game --overwrite` を使います。
+The score is the number of tokens in the prompt (tiktoken's `o200k_base`). A prompt that contains the model answer is disqualified. Puzzles start in [puzzles.toml](apps/api/src/prompt_puzzle/game/puzzles.toml); once loaded, the database is the source of truth. Edit them through the admin API (the admin console), and write them back to TOML with `prompt-puzzle export-puzzles`. `setup-game --overwrite` replaces them with the contents of puzzles.toml.
 
-## テスト
+## Tests
 
 ```sh
 uv run ruff check .
 uv run mypy
 uv run --env-file .env pytest --cov
 
-# 管理コンソール(Python 3.13)
+# Admin console (Python 3.13)
 (cd apps/admin && uv run ruff check . && uv run mypy && uv run pytest --cov)
 
 cd apps/web
 npm run lint && npm run typecheck && npm run test:coverage
-npm run test:e2e    # 偽の LLM、API、画面を起動して通しで確かめる
+npm run test:e2e    # starts a fake LLM, the API and the game, and plays through
 ```
 
-DB を使うテストは一時データベースを作るので、開発用のデータには触れません。E2E は名前が `_e2e` で終わるデータベースを毎回作り直します(準備は [apps/web/README.md](apps/web/README.md))。CI では、依存関係(pip-audit、npm audit)、秘密情報の混入(gitleaks)、コンテナイメージ(Trivy)も検査し、Dependabot が依存の更新を提案します。
+Tests that need a database create a temporary one, so development data is never touched. The E2E tests recreate a database whose name ends in `_e2e` on every run (setup: [apps/web/README.md](apps/web/README.md)). CI also checks dependencies (pip-audit, npm audit), leaked secrets (gitleaks) and container images (Trivy), and Dependabot proposes updates.
 
-## 管理
+## Administration
 
-管理 API(`/admin`)は管理用の API キーだけが使えます。管理キーは CLI で発行します(`prompt-puzzle create-key <tenant> --admin`)。お題の編集と公開、システム用・採点用プロンプトの版の管理と差し戻し、不適切な記録の非表示、テナントとキー、使用量を扱い、変更はすべて監査ログに残ります。
+The admin API (`/admin`) accepts only admin API keys, issued with the CLI (`prompt-puzzle create-key <tenant> --admin`). It edits and publishes puzzles, versions and rolls back the system and grading prompts, hides inappropriate records, and manages tenants, keys and usage. Every change is kept in an audit log.
 
-管理コンソール([apps/admin](apps/admin/README.md))は Chainlit の画面で、管理 API を呼びます。Prompt Lab では、1 つのプロンプトを複数のモデルとプロンプトの版で試し、結果を並べられます。Chainlit 2.12.0 には未修正の脆弱性があるため、Microsoft Entra ID の認証の内側だけで動かし、使わない機能を止めています。修正版が出ない場合の置き換えの判断は [ADR 0015](docs/adr/0015-admin-console.md) に記録しています。
+The admin console ([apps/admin](apps/admin/README.md)) is a Chainlit app that calls the admin API. Its Prompt Lab runs one prompt against several models and prompt versions and lines up the results. Chainlit 2.12.0 has unpatched vulnerabilities, so the console runs only behind Microsoft Entra ID sign-in, with unused features turned off. What happens if no fix is released is recorded in [ADR 0015](docs/adr/0015-admin-console.md).
 
-## 評価
+## Evaluation
 
-お題ごとのゴールデンデータセット([evals/golden/](evals/golden/))で、採点器が正しく合否を付けるかを PR ごとに確かめます。評価スクリプト `prompt-puzzle-eval` は、ゲートウェイを通して模範プロンプトを実行し、モデルごとの合格率、レイテンシ、トークン数を HTML レポートにまとめます。CI では偽の LLM を相手に通しで動かし、実モデルの評価は手動で実行します(使い方は [evals/README.md](evals/README.md))。
+Golden datasets for each puzzle ([evals/golden/](evals/golden/)) check on every pull request that the graders pass and fail the right answers. The `prompt-puzzle-eval` script runs reference prompts through the gateway and reports the pass rate, latency and token count of each model as HTML. CI runs it against a fake LLM; evaluations of real models are started by hand (see [evals/README.md](evals/README.md)).
 
-## Azure へのデプロイ
+## Deploying to Azure
 
-手順は [docs/ops/deploy.md](docs/ops/deploy.md) にあります。作るリソースは次のとおりで、無料枠の条件と定義は [infra/README.md](infra/README.md) に載せています。
+The steps are in [docs/ops/deploy.md](docs/ops/deploy.md). These are the resources it creates; the free-tier conditions and definitions are in [infra/README.md](infra/README.md).
 
-- Container Apps 環境と、アプリ 3 つ(画面、API、管理コンソール)
-- Log Analytics と Application Insights
-- GitHub Actions 用のマネージド ID と、予算アラート
+- A Container Apps environment with three apps (game, API, admin console)
+- Log Analytics and Application Insights
+- A managed identity for GitHub Actions, and a budget alert
 
-インターネットに公開するのはゲーム画面だけです。API は環境の内側からだけ呼べ、管理コンソールは Entra ID で指定した 1 人だけが使えます。
+Only the game is open to the internet. The API can be reached only from inside the environment, and the admin console only by one named Entra ID user.
 
-## 運用
+## Operations
 
-目標は、ゲーム API の可用性が月 99.5%、送信から判定までの p95 が 8 秒以下、ゲートウェイの追加遅延の p95 が 100 ms 以下です。50 人が同時に遊んでも満たすことを、手元の[負荷試験](loadtest/README.md)で確かめました(DB と同じリージョン、API は 0.5 vCPU の条件)。
+The targets are 99.5% monthly availability for the game API, a p95 of 8 seconds or less from submission to verdict, and a p95 of 100 ms or less added by the gateway. A local [load test](loadtest/README.md) met both latency targets with 50 simultaneous players (database in the same region, 0.5 vCPU for the API).
 
-GitHub Actions が 6 時間ごとに本番のログを閾値と比べ、毎日、30 日を過ぎた記録を消してゲームを外から開きます。異常があればメールで知らせます。障害対応、リリース、バックアップの手順は [docs/ops](docs/ops/README.md) にあります。
+GitHub Actions compares the production logs with the alert thresholds every six hours. Once a day it deletes records older than 30 days (passed attempts stay, for the rankings) and opens the game from outside. Failures are reported by email. The runbook and the release and backup procedures are in [docs/ops](docs/ops/README.md).
 
-## セキュリティ
+## Security
 
-[OWASP Top 10 for LLM Applications 2025](https://genai.owasp.org/llm-top-10/) に沿った対策です。
+Measures follow the [OWASP Top 10 for LLM Applications 2025](https://genai.owasp.org/llm-top-10/).
 
-| 項目 | 対策 |
+| Item | Measures |
 | --- | --- |
-| LLM01 プロンプトインジェクション | LLM の答えには権限を持たせない。採点はルールを優先し、LLM 採点には答えを「データ」として渡して構造化出力で受け取る |
-| LLM02 機密情報の漏えい | ログと監査ログに本文を残さず、トレースは許可した項目だけを送る。個人情報を入力しないよう画面で求める |
-| LLM03 サプライチェーン | 依存、イメージ、Actions をハッシュで固定し、pip-audit、npm audit、Trivy、Dependabot で確認する |
-| LLM04 データとモデルの汚染 | 学習はしない。お題とプロンプトは管理者だけが変更でき、版と監査ログが残る |
-| LLM05 不適切な出力の扱い | 出力を実行せず、文字として表示する。CSP を付ける |
-| LLM06 過剰な権限 | LLM にツールを渡さない |
-| LLM07 システムプロンプトの漏えい | システムプロンプトに秘密情報を入れない |
-| LLM08 ベクトルと埋め込みの弱点 | 使っていない |
-| LLM09 誤情報 | 答えはパズルの判定にだけ使う。採点器はゴールデンデータセットで確かめる |
-| LLM10 無制限なリソース消費 | 入力と出力の長さ、プレイヤー・キー・テナント・全体の上限を設け、上限に近づくとデモモードに切り替える |
+| LLM01 Prompt injection | LLM answers carry no authority. Rules decide the score first; the LLM grader receives the answer as data and replies with structured output |
+| LLM02 Sensitive information disclosure | Logs and audit logs leave out prompt text, and traces send only allowed fields. The game asks players not to enter personal information |
+| LLM03 Supply chain | Dependencies, images and Actions are pinned by hash and checked with pip-audit, npm audit, Trivy and Dependabot |
+| LLM04 Data and model poisoning | Nothing is trained. Only administrators can change puzzles and prompts, with versions and an audit log |
+| LLM05 Improper output handling | Output is never executed and is shown as plain text, under a CSP |
+| LLM06 Excessive agency | The LLM is given no tools |
+| LLM07 System prompt leakage | System prompts contain no secrets |
+| LLM08 Vector and embedding weaknesses | Not used |
+| LLM09 Misinformation | Answers are used only to judge puzzles, and the graders are checked against golden datasets |
+| LLM10 Unbounded consumption | Input and output lengths are capped, with limits per player, key, tenant and overall; near the limit, the game switches to demo mode |
 
-## 設計判断
+## Design decisions
 
-- [0001 採用バージョンと無料枠の条件](docs/adr/0001-tech-versions.md)
-- [0002 Chainlit は Python 3.13 の独立プロジェクトにする](docs/adr/0002-chainlit-standalone-project.md)
-- [0003 LLM プロバイダーの抽象化とデモモード](docs/adr/0003-provider-interface-and-demo-mode.md)
-- [0004 Neon とローカルを接続文字列だけで切り替える](docs/adr/0004-database-connection.md)
-- [0005 ログにプロンプト本文と秘密情報を残さない](docs/adr/0005-logging-without-prompts.md)
-- [0006 ゲートウェイの認証、制限、監査](docs/adr/0006-gateway-limits-and-audit.md)
-- [0007 管理 API より先に CLI でテナントとキーを管理する](docs/adr/0007-admin-cli-before-admin-api.md)
-- [0008 ゲームの採点、不正対策、ランキング](docs/adr/0008-game-scoring-and-ranking.md)
-- [0009 トークン数は tiktoken の o200k_base で数え、語彙はイメージに入れる](docs/adr/0009-tokenizer-in-the-image.md)
-- [0010 ゲーム画面は Next.js のサーバー側から API を呼ぶ](docs/adr/0010-game-screen-architecture.md)
-- [0011 ゲーム画面のツールとバージョン](docs/adr/0011-frontend-toolchain.md)
-- [0012 評価: ゴールデンデータセットと評価スクリプト](docs/adr/0012-evaluation.md)
-- [0013 管理 API の認証と監査](docs/adr/0013-admin-api.md)
-- [0014 お題の正本は DB、プロンプトは版で管理する](docs/adr/0014-puzzle-source-and-prompt-versions.md)
-- [0015 管理コンソール(Chainlit)の構成と守り](docs/adr/0015-admin-console.md)
-- [0016 Azure へのデプロイ構成](docs/adr/0016-azure-deployment.md)
-- [0017 Application Insights には許可した項目だけを送る](docs/adr/0017-telemetry-allowlist.md)
-- [0018 管理コンソールのコンテナを変更できなくする](docs/adr/0018-admin-container-filesystem.md)
-- [0019 記録の削除と監視を GitHub Actions で動かす](docs/adr/0019-retention-and-monitoring.md)
-- [0020 アプリを DB の近くに置き、往復を減らす](docs/adr/0020-database-distance.md)
+Written in Japanese.
+
+- [0001 Versions and free-tier conditions](docs/adr/0001-tech-versions.md)
+- [0002 Chainlit as a separate Python 3.13 project](docs/adr/0002-chainlit-standalone-project.md)
+- [0003 LLM provider abstraction and demo mode](docs/adr/0003-provider-interface-and-demo-mode.md)
+- [0004 Switching between Neon and local with only the connection string](docs/adr/0004-database-connection.md)
+- [0005 No prompt text or secrets in logs](docs/adr/0005-logging-without-prompts.md)
+- [0006 Gateway authentication, limits and audit](docs/adr/0006-gateway-limits-and-audit.md)
+- [0007 Managing tenants and keys by CLI before the admin API](docs/adr/0007-admin-cli-before-admin-api.md)
+- [0008 Scoring, cheating prevention and rankings](docs/adr/0008-game-scoring-and-ranking.md)
+- [0009 Counting tokens with tiktoken's o200k_base, bundled in the image](docs/adr/0009-tokenizer-in-the-image.md)
+- [0010 Calling the API from the Next.js server](docs/adr/0010-game-screen-architecture.md)
+- [0011 Frontend tools and versions](docs/adr/0011-frontend-toolchain.md)
+- [0012 Evaluation: golden datasets and script](docs/adr/0012-evaluation.md)
+- [0013 Admin API authentication and audit](docs/adr/0013-admin-api.md)
+- [0014 The database as the source of puzzles, and versioned prompts](docs/adr/0014-puzzle-source-and-prompt-versions.md)
+- [0015 Structure and protection of the admin console (Chainlit)](docs/adr/0015-admin-console.md)
+- [0016 Azure deployment](docs/adr/0016-azure-deployment.md)
+- [0017 Sending only allowed fields to Application Insights](docs/adr/0017-telemetry-allowlist.md)
+- [0018 Making the admin console container immutable](docs/adr/0018-admin-container-filesystem.md)
+- [0019 Data deletion and monitoring with GitHub Actions](docs/adr/0019-retention-and-monitoring.md)
+- [0020 Placing the apps near the database and cutting round trips](docs/adr/0020-database-distance.md)

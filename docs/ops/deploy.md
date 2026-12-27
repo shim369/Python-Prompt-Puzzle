@@ -113,7 +113,7 @@ az containerapp env delete -g rg-prompt-puzzle -n <古い環境> --yes --no-wait
 
 環境の削除には 20 分以上かかることがあります。2026-12-27 の移設では、同じ名前を使ったため、消えるまで配置できず、ゲームが約 30 分止まりました。無料アカウントで作れる環境は 1 つのリージョンに 1 つだけなので、同じリージョンの中で作り直すときは、削除が終わるまで待ちます。
 
-配置が終わったら、新しい `adminUrl` で Entra ID のリダイレクト先を更新し、README の URL を直します。
+配置が終わったら、新しい `adminUrl` で Entra ID のリダイレクト先を更新し、README.md と README.ja.md の URL を直します。
 
 ```sh
 admin_url=$(az deployment group list -g rg-prompt-puzzle \
