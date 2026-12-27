@@ -63,7 +63,7 @@ gh workflow run deploy.yml --ref main
 gh run watch
 ```
 
-DB の移行、お題の追加、配置、外からの確認まで進みます。管理コンソールは、まだ作られません。
+DB の移行、お題の追加、配置、外からの確認まで進みます。管理コンソールは、まだ作られません。イメージの登録が `denied` で失敗したら、`gh run rerun <ID> --failed` で一度やり直します(初回に 1 度だけ起きました)。
 
 ## 4. 管理コンソール
 
@@ -72,8 +72,8 @@ DB の移行、お題の追加、配置、外からの確認まで進みます�
 ```sh
 read -rs PP_DATABASE_URL && export PP_DATABASE_URL   # Neon の接続文字列を貼り付ける
 uv run prompt-puzzle create-tenant console --requests-per-minute 30
-uv run prompt-puzzle create-key console --name azure-console --admin | gh secret set PP_ADMIN_API_KEY
-unset PP_DATABASE_URL
+key=$(uv run prompt-puzzle create-key console --name azure-console --admin) && printf %s "$key" | gh secret set PP_ADMIN_API_KEY
+unset PP_DATABASE_URL key   # 忘れると、ローカルの作業が本番の DB につながる
 ```
 
 2. Entra ID にアプリを登録し、自分だけがサインインできるようにする。
