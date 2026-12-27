@@ -25,4 +25,5 @@ GitHub のスケジュールは遅れることがあり、混雑時には実行�
 | --- | --- |
 | 週 1 回 | Azure の「コスト分析」と、Neon の計算時間 |
 | 月 1 回 | [バックアップ](backup.md)を取る。Chainlit の修正版が出ていないか確かめる |
+| 2027-01-20 まで | Azure を続けるか消すかと、Chainlit を置き換えるかを決める([ADR 0015](../adr/0015-admin-console.md)) |
 | 期限の前 | 管理キー `PP_ADMIN_API_KEY`(発行から 90 日)と `GHCR_PULL_TOKEN` を更新する |

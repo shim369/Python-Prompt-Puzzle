@@ -58,7 +58,7 @@ az containerapp revision list "${app[@]}" --all \
 az containerapp revision copy "${app[@]}" --from-revision <戻したいリビジョン> --output none
 ```
 
-> 本番ではまだ実施していません。
+2026-12-27 に本番の API で練習しました。約 90 秒で切り替わり、その間もゲームは途切れませんでした。写す元と先は同じイメージで、画面では試していません。
 
 - DB の移行とシークレットは戻りません。
 - 次の配置で元の版に戻らないよう、続けて `git revert` し、CI の成功を待って配置します。
